@@ -1,0 +1,22 @@
+# Je Code — garde le projet Supabase gratuit actif (il se met en pause après une semaine sans activité).
+# Appelle la fonction ping() du serveur tous les 3 jours.
+# Secrets à créer dans GitHub : Settings → Secrets and variables → Actions → New repository secret
+#   SUPABASE_URL  (ex. https://abcd1234.supabase.co)
+#   SUPABASE_CLE  (la clé « anon public » ou « publishable », la même que dans js/config.js)
+name: Garder Supabase actif
+on:
+  schedule:
+    - cron: '17 13 */3 * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Appeler ping()
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          CLE: ${{ secrets.SUPABASE_CLE }}
+        run: |
+          curl -fsS -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $CLE" -H "Authorization: Bearer $CLE" \
+            -H "Content-Type: application/json" -d '{}'
