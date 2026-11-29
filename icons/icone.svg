@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Je Code">
+  <defs>
+    <linearGradient id="jcFond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4aa865"/><stop offset="1" stop-color="#1e6b3b"/>
+    </linearGradient>
+    <radialGradient id="jcLueur" cx=".5" cy=".5" r=".42">
+      <stop offset="0" stop-color="#e7b25e" stop-opacity=".85"/><stop offset="1" stop-color="#e7b25e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#jcFond)"/>
+  <rect x="3.75" y="3.75" width="56.5" height="56.5" rx="14.25" fill="none" stroke="#a7f3c0" stroke-opacity=".7" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="22" fill="url(#jcLueur)"/>
+  <path d="M23 20.5 13.5 31 21.5 42.5M41 20.5 50.5 31 42.5 42.5" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="31.5" r="5.2" fill="#fff"/>
+</svg>
