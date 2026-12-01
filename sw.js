@@ -2,7 +2,7 @@
    Tous les fichiers de l'application sont mis en cache à l'installation.
    Quand Internet est disponible, la nouvelle version est téléchargée en arrière-plan
    et utilisée au prochain lancement. Changer VERSION à chaque mise à jour. */
-const VERSION = 'jecode-2.0.0';
+const VERSION = 'jecode-2.2.0';
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/icone-masquable-512.png', 'icons/apple-touch-icon.png',

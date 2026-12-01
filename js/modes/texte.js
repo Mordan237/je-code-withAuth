@@ -117,7 +117,7 @@
         const go = () => { ta.value = v[1]; maj(); };
         if (ta.value.trim()) JC.app.confirmer('Remplacer ton texte par l\'exemple ?', go); else go();
       });
-      conteneur.querySelector('[role=radiogroup]').addEventListener('click', e => { const b = e.target.closest('[data-langue]'); if (b) changerLangue(b.dataset.langue, false); });
+      conteneur.querySelector('[role=radiogroup]').addEventListener('click', e => { const b = e.target.closest('[data-langue]'); if (b && !(b.dataset.langue === 'py' && document.body.classList.contains('sans-python'))) changerLangue(b.dataset.langue, false); });
       conteneur.querySelector('#txTraduire').addEventListener('click', () => {
         const cible = langue === 'py' ? 'fr' : 'py';
         const go = () => changerLangue(cible, true);

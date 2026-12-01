@@ -9,10 +9,13 @@
     ga: '<path d="M30 40 V24 a8 8 0 0 0 -8 -8 H18 V8 L4 20 L18 32 V24 h4 V40 Z"/>',
     dr: '<path d="M18 40 V24 a8 8 0 0 1 8 -8 H30 V8 L44 20 L30 32 V24 h-4 V40 Z"/>',
     dt: '<path d="M14 40 V20 a10 10 0 0 1 20 0 V26 H40 L30 38 L20 26 H26 V20 a2 2 0 0 0 -4 0 V40 Z"/>',
+    dtg: '<path transform="matrix(-1 0 0 1 48 0)" d="M14 40 V20 a10 10 0 0 1 20 0 V26 H40 L30 38 L20 26 H26 V20 a2 2 0 0 0 -4 0 V40 Z"/>',
     att: '<circle cx="24" cy="26" r="14" fill="none" stroke="currentColor" stroke-width="5"/><path d="M24 18 V27 L30 31" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><rect x="19" y="5" width="10" height="5" rx="2"/>',
     stop: '<rect x="10" y="10" width="28" height="28" rx="6"/>'
   };
-  const NOMS = { av: 'Avancer', re: 'Reculer', ga: 'Tourner à gauche', dr: 'Tourner à droite', dt: 'Demi-tour', att: 'Attendre', stop: 'S\'arrêter' };
+  /* Virages en fractions de tour : ¼ de tour = 90°, ½ tour = 180°. (« dt » = ½ tour à droite, gardé pour les anciens programmes.) */
+  const NOMS = { av: 'Avancer', re: 'Reculer', ga: '¼ de tour à gauche', dr: '¼ de tour à droite', dtg: '½ tour à gauche', dt: '½ tour à droite', att: 'Attendre', stop: 'S\'arrêter' };
+  const ANGLES = { ga: '90°', dr: '90°', dtg: '180°', dt: '180°' };
   const UNITE = { av: 'case', re: 'case', att: 's' };
   const svg = t => '<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor">' + ICONES[t] + '</svg>';
 
@@ -45,7 +48,7 @@
       conteneur.innerHTML = `
         <div class="fl">
           <div class="fl-palette" role="toolbar" aria-label="Flèches">
-            ${Object.keys(NOMS).map(t => `<button class="fl-p fl-${t}" data-t="${t}">${svg(t)}<span>${NOMS[t]}</span></button>`).join('')}
+            ${Object.keys(NOMS).map(t => `<button class="fl-p fl-${t}" data-t="${t}"${ANGLES[t] ? ` title="${NOMS[t]} (${ANGLES[t]})"` : ''}>${svg(t)}<span>${NOMS[t]}</span>${ANGLES[t] ? `<small class="fl-angle">${ANGLES[t]}</small>` : ''}</button>`).join('')}
           </div>
           <div class="fl-cadre">
             <div class="fl-entete"><b>Ma séquence</b><span class="fl-compte"></span>
@@ -110,6 +113,7 @@
           case 'ga': return { op: 'tourner', deg: -90 * f.n, src: i };
           case 'dr': return { op: 'tourner', deg: 90 * f.n, src: i };
           case 'dt': return { op: 'tourner', deg: 180 * f.n, src: i };
+          case 'dtg': return { op: 'tourner', deg: -180 * f.n, src: i };
           case 'att': return { op: 'attendre', s: f.n, src: i };
           case 'stop': return { op: 'stop', src: i };
         }

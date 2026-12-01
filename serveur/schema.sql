@@ -51,6 +51,12 @@ create table if not exists public.eleves (
 );
 create index if not exists eleves_classe on public.eleves(classe_id);
 
+-- Version 2 : réglages par élève (fixés par l'enseignant) et emoji choisi par l'élève.
+alter table public.eleves add column if not exists niveau text check (niveau in ('debutant', 'avance'));  -- null = niveau de la classe
+alter table public.eleves add column if not exists modes text[];                                         -- null = méthodes de la classe
+alter table public.eleves add column if not exists emoji text;
+alter table public.eleves add column if not exists avatar_choisi boolean not null default false;
+
 create table if not exists public.planification (
   id uuid primary key default gen_random_uuid(),
   classe_id uuid not null references public.classes(id) on delete cascade,
@@ -203,6 +209,31 @@ begin
   return el;
 end $$;
 
+-- Méthodes de programmation permises à un élève (calculées côté serveur).
+-- Ordre de priorité : choix de l'enseignant pour cet élève > méthodes de la classe
+-- (réduites automatiquement pour les 4–7 ans si « niveauAuto » est activé).
+create or replace function public.modes_effectifs(e public.eleves) returns text[]
+language plpgsql stable security definer set search_path = public as $$
+declare
+  c public.classes;
+  tous text[] := array['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande'];
+  jeunes text[] := array['blocs', 'fleches', 'trace', 'voix', 'telecommande'];
+  base text[];
+begin
+  select * into c from public.classes where id = e.classe_id;
+  if e.modes is not null and cardinality(e.modes) > 0 then
+    return array(select m from unnest(tous) m where m = any(e.modes));
+  end if;
+  base := coalesce((select array_agg(x) from jsonb_array_elements_text(case when jsonb_typeof(c.parametres -> 'onglets') = 'array' then c.parametres -> 'onglets' else '[]'::jsonb end) x), '{}');
+  if cardinality(base) = 0 then base := tous; end if;
+  if coalesce((c.parametres ->> 'niveauAuto')::boolean, false) and coalesce(e.niveau, c.niveau) = 'debutant' then
+    base := array(select m from unnest(base) m where m = any(jeunes));
+  end if;
+  base := array(select m from unnest(tous) m where m = any(base));
+  if cardinality(base) = 0 then base := array['fleches']; end if;
+  return base;
+end $$;
+
 -- ---------- Fonctions de l'élève (aucun compte : jeton de session) ----------
 create or replace function public.eleve_du_jeton(p_jeton uuid) returns public.eleves
 language plpgsql stable security definer set search_path = public as $$
@@ -219,7 +250,7 @@ end $$;
 create or replace function public.classe_par_code(p_code text) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('nom', c.nom, 'niveau', c.niveau,
-    'eleves', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'prenom', e.prenom, 'avatar', e.avatar) order by e.prenom)
+    'eleves', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'prenom', e.prenom, 'avatar', e.avatar, 'emoji', e.emoji) order by e.prenom)
                         from public.eleves e where e.classe_id = c.id and e.actif), '[]'::jsonb))
   from public.classes c where c.code = upper(btrim(p_code)) and not c.archivee
 $$;
@@ -252,7 +283,9 @@ declare el public.eleves; c public.classes;
 begin
   el := public.eleve_du_jeton(p_jeton);
   select * into c from public.classes where id = el.classe_id;
-  return jsonb_build_object('eleve', jsonb_build_object('id', el.id, 'prenom', el.prenom, 'avatar', el.avatar),
+  return jsonb_build_object('eleve', jsonb_build_object('id', el.id, 'prenom', el.prenom, 'avatar', el.avatar,
+      'emoji', el.emoji, 'avatar_choisi', el.avatar_choisi,
+      'niveau', coalesce(el.niveau, c.niveau), 'modes', to_jsonb(public.modes_effectifs(el))),
     'classe', jsonb_build_object('nom', c.nom, 'niveau', c.niveau, 'parametres', c.parametres));
 end $$;
 
@@ -315,3 +348,201 @@ revoke all on function public.classe_par_code(text), public.connexion_eleve(text
 grant execute on function public.classe_par_code(text), public.connexion_eleve(text, uuid, text), public.session_eleve(uuid),
   public.defis_eleve(uuid), public.envoyer_resultat(uuid, text, boolean, boolean, int, jsonb), public.deconnexion_eleve(uuid),
   public.ping() to anon, authenticated;
+
+
+-- =====================================================================
+-- Version 2 : emoji, projets personnels et projets collaboratifs
+-- =====================================================================
+create table if not exists public.projets (
+  id uuid primary key default gen_random_uuid(),
+  classe_id uuid not null references public.classes(id) on delete cascade,
+  proprietaire uuid not null references public.eleves(id) on delete cascade,
+  titre text not null check (length(titre) between 1 and 80),
+  statut text not null default 'en_cours' check (statut in ('en_cours', 'termine')),
+  contenu jsonb,
+  apercu text,                 -- programme en langage texte, pour l'enseignant
+  icone text,                  -- méthode principale (blocs, fleches…)
+  version int not null default 1,
+  modifie_par uuid references public.eleves(id) on delete set null,
+  cree timestamptz not null default now(),
+  mis_a_jour timestamptz not null default now()
+);
+create index if not exists projets_classe on public.projets(classe_id);
+
+create table if not exists public.projet_membres (
+  projet_id uuid not null references public.projets(id) on delete cascade,
+  eleve_id uuid not null references public.eleves(id) on delete cascade,
+  ajoute timestamptz not null default now(),
+  primary key (projet_id, eleve_id)
+);
+create index if not exists membres_eleve on public.projet_membres(eleve_id);
+
+alter table public.projets enable row level security;
+alter table public.projet_membres enable row level security;
+revoke all on public.projets, public.projet_membres from anon;
+grant select, update, delete on public.projets to authenticated;
+grant select, delete on public.projet_membres to authenticated;
+drop policy if exists projets_proprio on public.projets;
+create policy projets_proprio on public.projets for all to authenticated
+  using (classe_id in (select public.mes_classes())) with check (classe_id in (select public.mes_classes()));
+drop policy if exists membres_proprio on public.projet_membres;
+create policy membres_proprio on public.projet_membres for all to authenticated
+  using (projet_id in (select id from public.projets where classe_id in (select public.mes_classes())));
+
+-- Un élève ne peut toucher qu'aux projets dont il est membre.
+create or replace function public.projet_du_membre(p_jeton uuid, p_projet uuid) returns public.projets
+language plpgsql stable security definer set search_path = public as $$
+declare el public.eleves; pr public.projets;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  select p.* into pr from public.projets p join public.projet_membres m on m.projet_id = p.id
+   where p.id = p_projet and m.eleve_id = el.id;
+  if pr.id is null then raise exception 'PROJET_INTROUVABLE'; end if;
+  return pr;
+end $$;
+
+create or replace function public.choisir_emoji(p_jeton uuid, p_emoji text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare el public.eleves; c public.classes;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  select * into c from public.classes where id = el.classe_id;
+  if el.avatar_choisi and not coalesce((c.parametres ->> 'emojiModifiable')::boolean, true) then
+    raise exception 'EMOJI_VERROUILLE';
+  end if;
+  if p_emoji is null or length(p_emoji) = 0 or length(p_emoji) > 16 then raise exception 'EMOJI_INVALIDE'; end if;
+  update public.eleves set emoji = p_emoji, avatar_choisi = true where id = el.id;
+  return jsonb_build_object('emoji', p_emoji);
+end $$;
+
+-- Camarades de classe (pour inviter) : seulement si la collaboration est permise.
+create or replace function public.camarades(p_jeton uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare el public.eleves; c public.classes;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  select * into c from public.classes where id = el.classe_id;
+  if not coalesce((c.parametres ->> 'collaboration')::boolean, false) then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'prenom', e.prenom, 'emoji', e.emoji, 'avatar', e.avatar) order by e.prenom)
+    from public.eleves e where e.classe_id = el.classe_id and e.actif and e.id <> el.id), '[]'::jsonb);
+end $$;
+
+create or replace function public.mes_projets(p_jeton uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare el public.eleves;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', p.id, 'titre', p.titre, 'statut', p.statut, 'icone', p.icone, 'version', p.version,
+      'cree', p.cree, 'mis_a_jour', p.mis_a_jour, 'proprietaire', p.proprietaire = el.id,
+      'modifie_par', (select prenom from public.eleves where id = p.modifie_par),
+      'membres', (select jsonb_agg(jsonb_build_object('id', e.id, 'prenom', e.prenom, 'emoji', e.emoji, 'avatar', e.avatar) order by e.prenom)
+                  from public.projet_membres m2 join public.eleves e on e.id = m2.eleve_id where m2.projet_id = p.id))
+      order by p.mis_a_jour desc)
+    from public.projets p join public.projet_membres m on m.projet_id = p.id where m.eleve_id = el.id), '[]'::jsonb);
+end $$;
+
+create or replace function public.projet_ouvrir(p_jeton uuid, p_projet uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare pr public.projets;
+begin
+  pr := public.projet_du_membre(p_jeton, p_projet);
+  return jsonb_build_object('id', pr.id, 'titre', pr.titre, 'statut', pr.statut, 'contenu', pr.contenu, 'version', pr.version,
+    'modifie_par', (select prenom from public.eleves where id = pr.modifie_par), 'mis_a_jour', pr.mis_a_jour);
+end $$;
+
+create or replace function public.projet_version(p_jeton uuid, p_projet uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare pr public.projets;
+begin
+  pr := public.projet_du_membre(p_jeton, p_projet);
+  return jsonb_build_object('version', pr.version, 'modifie_par', (select prenom from public.eleves where id = pr.modifie_par));
+end $$;
+
+-- Vérifie que la méthode utilisée est permise à l'élève (les restrictions ne sont pas seulement visuelles).
+create or replace function public.verifier_contenu(el public.eleves, p_contenu jsonb) returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_contenu is not null and p_contenu ? 'modeActif' and not ((p_contenu ->> 'modeActif') = any(public.modes_effectifs(el))) then
+    raise exception 'METHODE_NON_PERMISE';
+  end if;
+  if pg_column_size(p_contenu) > 400000 then raise exception 'PROJET_TROP_GROS'; end if;
+end $$;
+
+create or replace function public.projet_creer(p_jeton uuid, p_titre text, p_contenu jsonb, p_apercu text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare el public.eleves; pid uuid;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  perform public.verifier_contenu(el, p_contenu);
+  if (select count(*) from public.projets where proprietaire = el.id) >= 200 then raise exception 'TROP_DE_PROJETS'; end if;
+  insert into public.projets (classe_id, proprietaire, titre, contenu, apercu, icone, modifie_par)
+    values (el.classe_id, el.id, left(coalesce(nullif(btrim(p_titre), ''), 'Mon projet'), 80), p_contenu, left(p_apercu, 20000), p_contenu ->> 'modeActif', el.id)
+    returning id into pid;
+  insert into public.projet_membres (projet_id, eleve_id) values (pid, el.id);
+  return jsonb_build_object('id', pid, 'version', 1);
+end $$;
+
+-- Enregistrement avec contrôle de version : si un camarade a enregistré entre-temps, on le signale.
+create or replace function public.projet_enregistrer(p_jeton uuid, p_projet uuid, p_contenu jsonb, p_apercu text, p_version int, p_forcer boolean default false) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare el public.eleves; pr public.projets;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  pr := public.projet_du_membre(p_jeton, p_projet);
+  perform public.verifier_contenu(el, p_contenu);
+  if pr.version <> p_version and not coalesce(p_forcer, false) then
+    return jsonb_build_object('conflit', true, 'version', pr.version, 'modifie_par', (select prenom from public.eleves where id = pr.modifie_par));
+  end if;
+  update public.projets set contenu = p_contenu, apercu = left(p_apercu, 20000), icone = p_contenu ->> 'modeActif',
+    version = pr.version + 1, modifie_par = el.id, mis_a_jour = now() where id = pr.id;
+  return jsonb_build_object('version', pr.version + 1);
+end $$;
+
+create or replace function public.projet_modifier(p_jeton uuid, p_projet uuid, p_titre text, p_statut text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare pr public.projets;
+begin
+  pr := public.projet_du_membre(p_jeton, p_projet);
+  update public.projets set titre = left(coalesce(nullif(btrim(p_titre), ''), titre), 80),
+    statut = case when p_statut in ('en_cours', 'termine') then p_statut else statut end, mis_a_jour = now()
+   where id = pr.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Inviter des camarades : seulement le créateur, seulement dans sa classe, et si l'enseignant le permet.
+create or replace function public.projet_inviter(p_jeton uuid, p_projet uuid, p_eleves uuid[]) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare el public.eleves; pr public.projets; c public.classes; n int;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  pr := public.projet_du_membre(p_jeton, p_projet);
+  select * into c from public.classes where id = el.classe_id;
+  if not coalesce((c.parametres ->> 'collaboration')::boolean, false) then raise exception 'COLLABORATION_FERMEE'; end if;
+  if pr.proprietaire <> el.id then raise exception 'PAS_PROPRIETAIRE'; end if;
+  insert into public.projet_membres (projet_id, eleve_id)
+    select pr.id, e.id from public.eleves e where e.id = any(p_eleves) and e.classe_id = el.classe_id and e.actif
+    on conflict do nothing;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ajoutes', n);
+end $$;
+
+-- Quitter un projet partagé (le créateur, lui, le supprime).
+create or replace function public.projet_quitter(p_jeton uuid, p_projet uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare el public.eleves; pr public.projets;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  pr := public.projet_du_membre(p_jeton, p_projet);
+  if pr.proprietaire = el.id then delete from public.projets where id = pr.id;
+  else delete from public.projet_membres where projet_id = pr.id and eleve_id = el.id; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.modes_effectifs(public.eleves), public.projet_du_membre(uuid, uuid), public.verifier_contenu(public.eleves, jsonb) from public, anon, authenticated;
+revoke all on function public.choisir_emoji(uuid, text), public.camarades(uuid), public.mes_projets(uuid), public.projet_ouvrir(uuid, uuid),
+  public.projet_version(uuid, uuid), public.projet_creer(uuid, text, jsonb, text), public.projet_enregistrer(uuid, uuid, jsonb, text, int, boolean),
+  public.projet_modifier(uuid, uuid, text, text), public.projet_inviter(uuid, uuid, uuid[]), public.projet_quitter(uuid, uuid) from public;
+grant execute on function public.choisir_emoji(uuid, text), public.camarades(uuid), public.mes_projets(uuid), public.projet_ouvrir(uuid, uuid),
+  public.projet_version(uuid, uuid), public.projet_creer(uuid, text, jsonb, text), public.projet_enregistrer(uuid, uuid, jsonb, text, int, boolean),
+  public.projet_modifier(uuid, uuid, text, text), public.projet_inviter(uuid, uuid, uuid[]), public.projet_quitter(uuid, uuid) to anon, authenticated;

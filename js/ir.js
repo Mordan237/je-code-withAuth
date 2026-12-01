@@ -231,7 +231,7 @@
             if (typeof i.deg !== 'number') { limites.add('Les angles calculés avec des variables ne peuvent pas devenir des flèches.'); break; }
             let d = ((Math.round(i.deg / 90) * 90) % 360 + 360) % 360;
             if (i.deg % 90 !== 0) limites.add('Les flèches ne tournent que par quarts de tour : les angles ont été arrondis à 90°.');
-            if (d === 90) out.push({ t: 'dr', n: 1 }); else if (d === 270) out.push({ t: 'ga', n: 1 }); else if (d === 180) out.push({ t: 'dt', n: 1 });
+            if (d === 90) out.push({ t: 'dr', n: 1 }); else if (d === 270) out.push({ t: 'ga', n: 1 }); else if (d === 180) out.push({ t: i.deg < 0 ? 'dtg' : 'dt', n: 1 });
             break;
           }
           case 'attendre': if (typeof i.s === 'number') ajoute('att', Math.max(1, Math.round(i.s))); break;

@@ -7,6 +7,12 @@ Sans serveur, Je Code fonctionne en **mode démo** : tout reste sur l'ordinateur
 
 ---
 
+## Mise à jour (version 2.1 : profils élèves, emoji, projets, travail en équipe)
+
+Si votre serveur est déjà installé : **SQL Editor → New query**, collez de nouveau **tout** le fichier
+`serveur/schema.sql` (nouvelle version), puis **Run**. C'est sans danger : les classes, élèves et
+résultats existants sont conservés ; seules les nouvelles colonnes, tables et fonctions sont ajoutées.
+
 ## 1. Créer le projet Supabase
 
 1. Allez sur **supabase.com** → *Start your project* → créez un compte (gratuit).
@@ -25,29 +31,55 @@ Sans serveur, Je Code fonctionne en **mode démo** : tout reste sur l'ordinateur
 
 *(Facultatif)* Réserver les comptes enseignants aux courriels de votre conseil scolaire :
 
+1. Toujours dans **SQL Editor**, cliquez *New query* (une nouvelle page vide, après avoir lancé le schéma).
+2. Collez la ligne ci-dessous en remplaçant `votre-domaine.ca` par ce qui suit le **@** dans votre courriel professionnel.
+3. Cliquez **Run**.
+
 ```sql
 update config_serveur set domaines = '{votre-domaine.ca}';
 ```
+
+Pour plusieurs domaines : `'{domaine1.ca,domaine2.ca}'`. Pour tout réouvrir : `'{}'`.
 
 ## 3. Régler la connexion des enseignants
 
 1. **Authentication → URL Configuration** :
    - **Site URL** : l'adresse de votre Je Code, par exemple `https://votre-nom.github.io/je-code/`
    - **Redirect URLs** : ajoutez la même adresse.
-2. **Authentication → Sign In / Providers → Email** : laissez *Email* activé et *Confirm email* coché
-   (chaque enseignant confirme son adresse une fois).
+2. **Authentication → Sign In / Providers → Email** : laissez *Email* activé, puis **décochez « Confirm email »** et enregistrez.
+
+   Pourquoi : le service de courriel gratuit de Supabase n'envoie des courriels qu'aux membres de votre
+   équipe Supabase (2 par heure au maximum). Avec « Confirm email » coché, vos collègues ne recevraient
+   jamais le courriel de confirmation et ne pourraient pas créer leur compte.
+   Sans confirmation, l'enseignant est connecté dès la création de son compte. Pour limiter qui peut
+   s'inscrire, utilisez la restriction de domaine de l'étape 2.
+
+   *Mot de passe oublié* : avec le service gratuit, seuls les membres de votre équipe Supabase reçoivent
+   le courriel. Pour vos collègues, deux options : ajouter un service de courriel (Authentication →
+   Emails → SMTP Settings, ex. Brevo ou Resend, gratuits pour de petits volumes), ou réinitialiser leur
+   mot de passe vous-même dans Authentication → Users.
+
+`Connect` (en haut du projet) sert seulement à lire l'adresse et la clé : il n'y a rien à y régler.
 
 ## 4. Relier Je Code au serveur
 
-1. **Project Settings → API** (ou *API Keys*) : copiez
-   - le **Project URL** (ex. `https://abcd1234.supabase.co`) ;
-   - la clé **anon public** (ou **publishable**). ⚠️ Jamais la clé *service_role* / *secret*.
-2. Sur GitHub, dans votre dépôt `je-code`, ouvrez `js/config.js` → icône crayon → remplissez :
+1. Dans votre projet Supabase, cliquez sur le bouton **Connect** en haut de la page. Copiez :
+   - le **Project URL** (ex. `https://abcd1234.supabase.co`) → c'est `supabaseUrl` ;
+   - la clé **publishable** (commence par `sb_publishable_…`) ou, sur un projet plus ancien,
+     la clé **anon public** (longue, commence par `eyJ…`) → c'est `supabaseCle`.
+   Toutes les clés sont aussi dans **Project Settings** (roue dentée) → **API Keys**.
+   ⚠️ Jamais la clé **secret** (`sb_secret_…`) ni **service_role**.
+2. Sur GitHub, ouvrez votre dépôt `je-code` (github.com/votre-nom/je-code) :
+   - dans la liste des fichiers, cliquez sur le dossier **js**, puis sur **config.js** ;
+     (ou appuyez sur la touche **T** et tapez `config.js`) ;
+   - si `config.js` n'existe pas, c'est que le dépôt contient une ancienne version : déposez d'abord
+     le contenu du dernier `je-code.zip` (Add file → Upload files) ;
+   - cliquez sur l'**icône crayon** (Edit this file) en haut à droite du fichier, puis remplissez :
 
 ```js
 window.JC_CONFIG = {
   supabaseUrl: 'https://abcd1234.supabase.co',
-  supabaseCle: 'eyJhbGciOi...'
+  supabaseCle: 'sb_publishable_...'   // ou 'eyJhbGciOi...' (ancienne clé anon)
 };
 ```
 
@@ -61,8 +93,35 @@ La clé *anon* est faite pour être publique : la sécurité repose sur les règ
 Supabase met en pause un projet gratuit sans activité pendant une semaine (congés !).
 Les données ne sont pas perdues, mais il faut le relancer à la main. Pour l'éviter :
 
-1. Dans GitHub : **Add file → Create new file**, nom : `.github/workflows/garder-supabase-actif.yml`,
-   collez le contenu du fichier du même nom fourni avec Je Code, puis *Commit*.
+1. Dans GitHub, sur la page de votre dépôt : **Add file → Create new file**.
+   Dans la case du nom, tapez exactement : `.github/workflows/garder-supabase-actif.yml`
+   (les `/` créent les dossiers automatiquement). Collez ce contenu, puis *Commit changes* :
+
+```yaml
+# Je Code — garde le projet Supabase gratuit actif (il se met en pause après une semaine sans activité).
+# Appelle la fonction ping() du serveur tous les 3 jours.
+# Secrets à créer dans GitHub : Settings → Secrets and variables → Actions → New repository secret
+#   SUPABASE_URL  (ex. https://abcd1234.supabase.co)
+#   SUPABASE_CLE  (la clé « anon public » ou « publishable », la même que dans js/config.js)
+name: Garder Supabase actif
+on:
+  schedule:
+    - cron: '17 13 */3 * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Appeler ping()
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          CLE: ${{ secrets.SUPABASE_CLE }}
+        run: |
+          curl -fsS -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $CLE" -H "Authorization: Bearer $CLE" \
+            -H "Content-Type: application/json" -d '{}'
+```
+
 2. **Settings → Secrets and variables → Actions → New repository secret** : créez
    `SUPABASE_URL` et `SUPABASE_CLE` (mêmes valeurs qu'à l'étape 4).
 3. Onglet **Actions** → *Garder Supabase actif* → *Run workflow* pour vérifier (coche verte).
@@ -94,6 +153,8 @@ Il ne voit que les défis planifiés. Ses résultats arrivent chez l'enseignant 
 | **Prénom** de l'élève (pas de nom de famille, pas de courriel) | Supabase, Canada | L'enseignant ; les élèves de la classe voient la liste des prénoms en entrant le code |
 | Code en images (3 images, comme une carte de bibliothèque) | Supabase, Canada | L'enseignant |
 | Défis planifiés, réussites, nombre d'essais, dernier programme | Supabase, Canada | L'enseignant |
+| Emoji choisi par l'élève | Supabase, Canada | L'enseignant ; les camarades (liste des prénoms, projets en équipe) |
+| Projets de l'élève (titre, programme, dates, statut, membres de l'équipe) | Supabase, Canada | L'élève et les camarades invités dans ce projet ; l'enseignant |
 
 Ce qui n'est **pas** envoyé : la voix (mode Voix, reconnue sur l'appareil par défaut), les programmes
 libres hors défis, les données des robots. (Comme tout hébergeur, Supabase peut garder des journaux techniques de connexion.)

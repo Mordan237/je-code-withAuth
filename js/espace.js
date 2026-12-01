@@ -12,6 +12,10 @@
   const img = n => IMAGES[(+n - 1 + 9) % 9];
   const imagesDe = code => String(code).split('-').map(n => img(n));
   const avatar = n => AVATARS[(+n || 0) % AVATARS.length];
+  /* Emoji choisi par l'élève, sinon l'avatar attribué au hasard. */
+  const visage = e => (e && e.emoji) || avatar(e && e.avatar);
+  const EMOJIS = ['🦊', '🐼', '🐨', '🐯', '🦁', '🐸', '🐙', '🦄', '🐢', '🦉', '🐝', '🦋', '🐬', '🐳', '🦖', '🐲', '🚀', '🛸', '🌟', '🌈', '🔥', '⚡', '🍀', '🌻', '🍉', '🍕', '🍩', '⚽', '🏀', '🎨', '🎸', '🎮', '🤖', '👾', '💎', '🎈'];
+  const ICONES_MODE = { blocs: '🧩', fleches: '➡️', trace: '✏️', texte: '⌨️', voix: '🎤', telecommande: '🎮' };
   const auj = () => new Date().toISOString().slice(0, 10);
   const dans = j => { const d = new Date(); d.setDate(d.getDate() + j); return d.toISOString().slice(0, 10); };
   const dateFr = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : '';
@@ -41,9 +45,9 @@
     if (nom === 'code') c.innerHTML = `<form class="acc-form" data-f="code"><label for="accCode">Le code de ta classe</label>
         <input id="accCode" class="acc-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(d.code || '')}" placeholder="ex. : K7P2QM" required>
         <p class="acc-err" role="alert"></p><div class="acc-boutons"><button type="button" data-a="choix">Retour</button><button class="go">Continuer</button></div></form>`;
-    if (nom === 'nom') c.innerHTML = `<h2>${esc(d.classe.nom)} — qui es-tu ?</h2><div class="acc-noms">${d.classe.eleves.map(e => `<button type="button" class="acc-nom" data-eleve="${esc(e.id)}"><span aria-hidden="true">${avatar(e.avatar)}</span>${esc(e.prenom)}</button>`).join('') || '<p>Aucun élève dans cette classe pour l\'instant.</p>'}</div>
+    if (nom === 'nom') c.innerHTML = `<h2>${esc(d.classe.nom)} — qui es-tu ?</h2><div class="acc-noms">${d.classe.eleves.map(e => `<button type="button" class="acc-nom" data-eleve="${esc(e.id)}"><span aria-hidden="true">${visage(e)}</span>${esc(e.prenom)}</button>`).join('') || '<p>Aucun élève dans cette classe pour l\'instant.</p>'}</div>
         <div class="acc-boutons"><button type="button" data-a="eleve">Changer de code</button></div>`;
-    if (nom === 'images') c.innerHTML = `<h2><span aria-hidden="true">${avatar(d.eleve.avatar)}</span> ${esc(d.eleve.prenom)}, touche tes 3 images dans l'ordre</h2>
+    if (nom === 'images') c.innerHTML = `<h2><span aria-hidden="true">${visage(d.eleve)}</span> ${esc(d.eleve.prenom)}, touche tes 3 images dans l'ordre</h2>
         <div class="acc-cases" aria-live="polite">${[0, 1, 2].map(i => `<span class="acc-case" data-i="${i}"></span>`).join('')}</div>
         <div class="acc-images">${IMAGES.map(([e, n], i) => `<button type="button" class="acc-img" data-img="${i + 1}" aria-label="${n}"><span aria-hidden="true">${e}</span></button>`).join('')}</div>
         <p class="acc-err" role="alert"></p><div class="acc-boutons"><button type="button" data-a="effacer">Effacer</button><button type="button" data-a="nomRetour">Ce n'est pas moi</button></div>`;
@@ -54,6 +58,10 @@
         <div class="acc-boutons"><button type="button" data-a="choix">Retour</button><button type="button" data-a="creer">Créer un compte</button><button class="go">Se connecter</button></div>
         <button type="button" class="acc-lien" data-a="oubli">Mot de passe oublié ?</button></form>`;
     if (nom === 'nouveauMdp') c.innerHTML = `<form class="acc-form" data-f="mdp"><h2>Nouveau mot de passe</h2><label for="accMdp2">Mot de passe (8 caractères ou plus)</label><input id="accMdp2" type="password" autocomplete="new-password" minlength="8" required><p class="acc-err" role="alert"></p><div class="acc-boutons"><button class="go">Enregistrer</button></div></form>`;
+    if (nom === 'emoji') c.innerHTML = `<h2>${esc(d.prenom)}, choisis l'emoji qui te représente</h2>
+        <p class="petit">Il apparaîtra à côté de ton prénom.${d.premier ? '' : ''}</p>
+        <div class="acc-emojis" role="radiogroup" aria-label="Emojis">${EMOJIS.map(e => `<button type="button" class="acc-emo" data-emoji="${e}" role="radio" aria-checked="false"><span aria-hidden="true">${e}</span></button>`).join('')}</div>
+        <p class="acc-err" role="alert"></p>${d.annulable ? '<div class="acc-boutons"><button type="button" data-a="emojiAnnuler">Annuler</button></div>' : ''}`;
     if (nom === 'attente') c.innerHTML = `<p class="acc-attente">${esc(d.texte || 'Un instant…')}</p>`;
     acc.hidden = false;
     setTimeout(() => { const f = acc.querySelector('input:not([type=hidden]), .acc-carte, .acc-nom, .acc-img'); f && f.focus(); }, 30);
@@ -69,6 +77,11 @@
     if (a === 'libre') { try { localStorage.setItem('jecode.role', 'libre'); } catch (_) { } fermerAccueil(); entrerLibre(); }
     if (b.dataset.eleve) { tmp.eleve = tmp.classe.eleves.find(x => x.id === b.dataset.eleve); tmp.images = []; etape('images', tmp); }
     if (a === 'nomRetour') etape('nom', tmp);
+    if (a === 'emojiAnnuler') fermerAccueil();
+    if (b.dataset.emoji) {
+      try { await S().choisirEmoji(S().jeton(), b.dataset.emoji); role.eleve.emoji = b.dataset.emoji; role.eleve.avatar_choisi = true; fermerAccueil(); majPuce(); if (tmp.apresEmoji) { const f = tmp.apresEmoji; tmp.apresEmoji = null; f(); } else JC.app.toast('Nouvel emoji : ' + b.dataset.emoji); }
+      catch (x) { errAcc(S().erreur(x).message); }
+    }
     if (a === 'effacer') { tmp.images = []; majCases(); errAcc(''); }
     if (b.dataset.img && tmp.images.length < 3) {
       tmp.images.push(b.dataset.img); majCases();
@@ -108,15 +121,19 @@
     const p = await S().monProfil(); if (!p) throw new Error('session');
     role.type = 'eleve'; role.eleve = p.eleve; role.classe = p.classe;
     document.body.classList.add('mode-eleve'); document.body.classList.remove('mode-enseignant');
-    const par = p.classe.parametres || {};
-    const onglets = Array.isArray(par.onglets) && par.onglets.length ? par.onglets : Object.keys(NOMS_MODES);
-    document.querySelectorAll('.onglets [role=tab]').forEach(b => { b.hidden = !onglets.includes(b.dataset.mode); });
-    if (!onglets.includes(JC.app.modeActif())) JC.app.afficherMode(onglets[0]);
-    if (p.classe.niveau && p.classe.niveau !== JC.reglages.get('niveau')) JC.app.appliquerNiveau(p.classe.niveau, true);
-    document.querySelectorAll('[data-niveau]').forEach(b => { b.disabled = true; });
+    const par = p.classe.parametres || {}, niveau = p.eleve.niveau || p.classe.niveau || 'avance';
+    /* Méthodes et niveau viennent du serveur ; l'élève ne peut pas les changer. */
+    JC.app.restreindre({ modes: p.eleve.modes && p.eleve.modes.length ? p.eleve.modes : Object.keys(NOMS_MODES), niveau, python: niveau === 'avance' && par.python !== false });
+    document.querySelectorAll('dialog[open]').forEach(d => { if (d.id === 'dlgReglages') d.close(); });
+    brancherProjets();
     majPuce();
+    if (!p.eleve.avatar_choisi) { tmp.apresEmoji = suiteEleve; etape('emoji', { prenom: p.eleve.prenom }); return; }
+    await suiteEleve();
+  }
+  async function suiteEleve() {
     await chargerDefisEleve();
     S().vider();
+    await ouvrirProjetDeDepart();
     if (!premiereVisite() && !JC.Defis.externe.defis.every(d => d.planif.reussi)) setTimeout(() => { JC.Atelier.cartesDefis(); $('#dlgDefis').showModal(); }, 400);
   }
   async function chargerDefisEleve() {
@@ -134,10 +151,9 @@
   }
   async function deconnexionEleve() {
     if (JC.Visite) JC.Visite.arreter();
-    await S().fermerSessionEleve(); JC.Defis.externe = null;
+    await envoyerProjet(true, true).catch(() => { }); arreterSuivi(); projet = null;
+    await S().fermerSessionEleve(); JC.Defis.externe = null; JC.app.restreindre(null);
     role.type = null; document.body.classList.remove('mode-eleve');
-    document.querySelectorAll('.onglets [role=tab]').forEach(b => { b.hidden = false; });
-    document.querySelectorAll('[data-niveau]').forEach(b => { b.disabled = false; });
     majPuce(); etape('code', { code: S().codeClasse() });
   }
   /* Résultat d'un défi évalué → serveur (file d'attente si hors ligne). */
@@ -155,14 +171,13 @@
   function majPuce() {
     const b = $('#btnCompte'); if (!b) return;
     b.hidden = false;
-    if (role.type === 'eleve') { b.innerHTML = '<span aria-hidden="true">' + avatar(role.eleve.avatar) + '</span><span class="cp-txt">' + esc(role.eleve.prenom) + '</span>'; b.title = 'Mon compte : ' + role.classe.nom; }
+    if (role.type === 'eleve') { b.innerHTML = '<span aria-hidden="true">' + visage(role.eleve) + '</span><span class="cp-txt">' + esc(role.eleve.prenom) + '</span><span class="cp-sous">Mon espace ▾</span>'; b.title = 'Mes projets, mes défis, mes paramètres — ' + role.classe.nom; b.setAttribute('aria-haspopup', 'menu'); }
     else if (role.type === 'enseignant') { b.innerHTML = '<span aria-hidden="true">🍎</span><span class="cp-txt">Espace enseignant</span>'; b.title = 'Retour à l\'espace enseignant'; }
     else { b.innerHTML = '<span aria-hidden="true">👤</span><span class="cp-txt">Se connecter</span>'; b.title = 'Se connecter comme élève ou enseignant'; }
   }
   function clicCompte() {
     if (role.type === 'enseignant') return ouvrirEspace();
-    if (role.type === 'eleve') return JC.app.message('Mon compte', '<p><span style="font-size:28px">' + avatar(role.eleve.avatar) + '</span> <b>' + esc(role.eleve.prenom) + '</b> — ' + esc(role.classe.nom) + '</p>' +
-      (S().enAttente() ? '<p class="petit">' + S().enAttente() + ' résultat(s) en attente d\'envoi.</p>' : '') + '<div class="dlg-barre"><button type="button" onclick="JC.Espace.mesDefis()">Mes défis</button><button type="button" class="danger" onclick="JC.Espace.deconnexion()">Se déconnecter</button></div>');
+    if (role.type === 'eleve') return menuEleve();
     etape('choix');
   }
   function entrerLibre() { role.type = null; majPuce(); premiereVisite(); }
@@ -171,6 +186,221 @@
     let vu = true; try { vu = !!localStorage.getItem('jecode.vu') || (JC.Visite && JC.Visite.dejaFaite()); localStorage.setItem('jecode.vu', '1'); } catch (_) { }
     if (!vu && JC.Visite) { JC.Visite.demarrer(); return true; }
     return false;
+  }
+
+  /* =============================== PROJETS DE L'ÉLÈVE =============================== */
+  /* Le projet ouvert est gardé sur le serveur. Chaque enregistrement local (JC.app) est envoyé
+     après une courte pause ; un contrôle de version prévient si un camarade a modifié entre-temps. */
+  let projet = null, suivi = null, envoiMinuterie = null, derniereSig = '', branche = false, progsOrig = null;
+  const J = () => S().jeton();
+  const contenuDe = c => { const x = JC.copie(c); delete x.serveur; delete x.id; delete x.meta; return x; };
+  const signature = c => { try { return JSON.stringify([c.modes, c.modeActif, c.monde, c.robot, c.nom]); } catch (_) { return ''; } };
+  const apercuDe = c => { try { return c.programme ? JC.IR.versTexte(c.programme) : ''; } catch (_) { return ''; } };
+  const etat = t => { const z = $('#etatSauve'); if (z) z.textContent = t; };
+
+  function brancherProjets() {
+    if (branche) return; branche = true;
+    JC.bus.on('programme-sauve', c => {
+      if (role.type !== 'eleve' || !projet || !c || !c.serveur || c.serveur.id !== projet.id) return;
+      clearTimeout(envoiMinuterie); envoiMinuterie = setTimeout(() => envoyerProjet(false), 2500);
+    });
+    const b = $('#btnProgs'); progsOrig = b.onclick;
+    b.onclick = () => role.type === 'eleve' ? ouvrirMonEspace() : progsOrig && progsOrig();
+    addEventListener('online', () => { if (projet) envoyerProjet(false); });
+    addEventListener('beforeunload', () => { if (projet) envoyerProjet(true); });
+  }
+  async function ouvrirProjetDeDepart() {
+    let liste = [];
+    try { liste = await S().mesProjets(J()); } catch (x) { JC.app.toast(S().erreur(x).message); return; }
+    let dernier = null; try { dernier = localStorage.getItem('jecode.dernierProjet.' + role.eleve.id); } catch (_) { }
+    const cible = liste.find(p => p.id === dernier) || liste.find(p => p.statut === 'en_cours');
+    if (cible) return ouvrirProjet(cible.id, true);
+    await nouveauProjet('Mon premier projet', true);
+  }
+  async function ouvrirProjet(id, silencieux) {
+    if (projet) await envoyerProjet(true).catch(() => { });
+    let r; try { r = await S().projetOuvrir(J(), id); } catch (x) { return JC.app.toast(S().erreur(x).message); }
+    const base = JC.Stockage.nouveau(r.titre, 'dash', role.eleve.niveau || 'avance', JC.mondeDepuisCarte('obstacles'));
+    const p = Object.assign(base, r.contenu || {}, { id: 'srv-' + r.id, nom: r.titre, serveur: { id: r.id, version: r.version } });
+    if (!p.modes) p.modes = {};
+    projet = { id: r.id, version: r.version, titre: r.titre, statut: r.statut };
+    derniereSig = signature(p);
+    await JC.app.nouveauProgramme(p);
+    derniereSig = signature(JC.app.courant());
+    try { localStorage.setItem('jecode.dernierProjet.' + role.eleve.id, r.id); } catch (_) { }
+    etat('Enregistré dans la classe');
+    demarrerSuivi();
+    if (!silencieux) JC.app.toast('Projet ouvert : ' + r.titre);
+  }
+  async function nouveauProjet(titre, silencieux) {
+    if (projet) await envoyerProjet(true).catch(() => { });
+    const niv = role.eleve.niveau || 'avance';
+    const p = JC.Stockage.nouveau(titre, 'dash', niv, JC.mondeDepuisCarte(niv === 'debutant' ? 'simple' : 'obstacles'));
+    const modes = JC.app.restrictions() ? JC.app.restrictions().modes : Object.keys(NOMS_MODES);
+    p.modeActif = modes.includes(niv === 'debutant' ? 'fleches' : 'blocs') ? (niv === 'debutant' ? 'fleches' : 'blocs') : modes[0];
+    try {
+      const r = await S().projetCreer(J(), titre, contenuDe(p), '');
+      await ouvrirProjet(r.id, true);
+      if (!silencieux) JC.app.toast('Nouveau projet : ' + titre);
+    } catch (x) { JC.app.toast(S().erreur(x).message); }
+  }
+  async function envoyerProjet(immediat, sortie) {
+    clearTimeout(envoiMinuterie);
+    const c = JC.app.courant(); if (!projet || !c || !c.serveur || c.serveur.id !== projet.id) return;
+    if (!immediat) JC.app.collecter(); else try { JC.app.collecter(); } catch (_) { }
+    const sig = signature(c);
+    if (c.nom && c.nom !== projet.titre) { projet.titre = c.nom; S().projetModifier(J(), projet.id, c.nom, null).catch(() => { }); }
+    if (sig === derniereSig) return;
+    etat('Envoi…');
+    let r;
+    try { r = await S().projetEnregistrer(J(), projet.id, contenuDe(c), apercuDe(c), projet.version, false); }
+    catch (x) { const e = S().erreur(x); etat(e.code === 'RESEAU' ? 'Hors ligne : sera envoyé plus tard' : 'Non envoyé'); if (e.code !== 'RESEAU') JC.app.toast(e.message); return; }
+    if (r.conflit) { if (!sortie) conflit(r); return; }   /* à la déconnexion, on ne bloque pas l'élève */
+    projet.version = r.version; c.serveur.version = r.version; derniereSig = sig; etat('Enregistré dans la classe');
+  }
+  function conflit(r) {
+    etat('À vérifier');
+    JC.app.message('Projet modifié par ' + esc(r.modifie_par || 'un camarade'),
+      '<p><b>' + esc(r.modifie_par || 'Un camarade') + '</b> a aussi modifié ce projet pendant que tu travaillais.</p><p>Que veux-tu faire ?</p>' +
+      '<div class="dlg-barre"><button type="button" class="go" onclick="JC.Espace._conflit(\'charger\')">Voir sa version</button><button type="button" onclick="JC.Espace._conflit(\'garder\')">Garder la mienne</button></div>' +
+      '<p class="petit">« Garder la mienne » remplace sa version par la tienne. Parlez-vous avant de choisir !</p>');
+  }
+  async function resoudreConflit(choix) {
+    $('#dlgMessage').close();
+    if (choix === 'charger') { derniereSig = ''; return ouvrirProjet(projet.id, true); }
+    const c = JC.app.courant();
+    try { const r = await S().projetEnregistrer(J(), projet.id, contenuDe(c), apercuDe(c), projet.version, true); projet.version = r.version; c.serveur.version = r.version; derniereSig = signature(c); etat('Enregistré dans la classe'); }
+    catch (x) { JC.app.toast(S().erreur(x).message); }
+  }
+  /* Toutes les 15 secondes : un camarade a-t-il enregistré une nouvelle version ? */
+  function demarrerSuivi() {
+    arreterSuivi();
+    suivi = setInterval(async () => {
+      if (!projet || document.hidden || JC.Moteur.etat !== 'arret') return;
+      const c = JC.app.courant(); if (!c || !c.serveur || c.serveur.id !== projet.id) return;
+      let v; try { v = await S().projetVersion(J(), projet.id); } catch (_) { return; }
+      if (v.version <= projet.version) return;
+      JC.app.collecter();
+      if (signature(c) !== derniereSig) return envoyerProjet(false);   /* modifications locales : l'envoi détectera le conflit */
+      await ouvrirProjet(projet.id, true);
+      JC.app.toast((v.modifie_par || 'Un camarade') + ' a modifié le projet : version à jour.');
+    }, 15000);
+  }
+  function arreterSuivi() { clearInterval(suivi); suivi = null; }
+
+  /* ----- Menu sous le prénom de l'élève ----- */
+  function menuEleve() {
+    let m = $('#menuCompte');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'menuCompte'; m.className = 'menu menu-compte'; m.setAttribute('role', 'menu'); m.hidden = true; document.body.appendChild(m);
+      m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; m.hidden = true;
+        ({ projets: ouvrirMonEspace, defis: JC.Espace.mesDefis, parametres: ouvrirParametres, badges: () => { JC.Atelier.cartesDefis(); $('#dlgDefis').showModal(); const z = document.querySelector('.badges-zone'); z && z.scrollIntoView(); }, sortir: JC.Espace.deconnexion })[b.dataset.m](); });
+      document.addEventListener('click', e => { if (!m.hidden && !e.target.closest('#menuCompte, #btnCompte')) m.hidden = true; });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
+    }
+    if (!m.hidden) { m.hidden = true; return; }
+    m.innerHTML = `<button type="button" role="menuitem" data-m="projets"><span aria-hidden="true">📁</span>Mes projets</button>
+      <button type="button" role="menuitem" data-m="defis"><span aria-hidden="true">⭐</span>Mes défis</button>
+      <button type="button" role="menuitem" data-m="badges"><span aria-hidden="true">🏅</span>Mes badges</button>
+      <button type="button" role="menuitem" data-m="parametres"><span aria-hidden="true">${visage(role.eleve)}</span>Mes paramètres</button>
+      <button type="button" role="menuitem" data-m="sortir"><span aria-hidden="true">🚪</span>Se déconnecter</button>`;
+    const r = $('#btnCompte').getBoundingClientRect(); m.style.top = (r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 250, r.left)) + 'px'; m.hidden = false;
+    m.querySelector('button').focus();
+  }
+  /* ----- Mes paramètres : apparence et confort, jamais la programmation ----- */
+  function ouvrirParametres() {
+    const par = role.classe.parametres || {}, peutEmoji = par.emojiModifiable !== false, R = JC.reglages;
+    let d = $('#dlgParametres'); if (d) d.remove();
+    d = document.createElement('dialog'); d.id = 'dlgParametres'; d.className = 'dlg';
+    const coche = (id, k, texte, def) => `<label class="coche"><input type="checkbox" data-r="${k}" id="${id}"${(R.get(k) === undefined ? def : R.get(k)) ? ' checked' : ''}> ${texte}</label>`;
+    d.innerHTML = `<form method="dialog"><h2>Mes paramètres</h2>
+      <div class="mp-emoji"><span class="me-emoji" aria-hidden="true">${visage(role.eleve)}</span><div><b>${esc(role.eleve.prenom)}</b><p class="petit">${esc(role.classe.nom)}</p></div></div>
+      <fieldset class="mp-section"><legend>Mon icône</legend>${peutEmoji
+        ? `<div class="acc-emojis" role="radiogroup" aria-label="Choisis ton icône">${EMOJIS.map(e => `<button type="button" class="acc-emo" data-emo="${e}" role="radio" aria-checked="${e === role.eleve.emoji}"><span aria-hidden="true">${e}</span></button>`).join('')}</div>`
+        : '<p class="petit">Ton enseignant a choisi de garder les icônes telles quelles pour l\'instant.</p>'}</fieldset>
+      <fieldset class="mp-section"><legend>Affichage</legend>
+        ${coche('mpGrand', 'grand', 'Grands boutons (écran tactile, tablette)', false)}
+        <label class="champ">Vitesse du robot dans le simulateur <select data-r="vitesseSim"><option value="0.5">Lente</option><option value="1">Normale</option><option value="2">Rapide</option></select></label>
+        ${coche('mpIntro', 'intro', 'Animation au démarrage de Je Code', true)}</fieldset>
+      <fieldset class="mp-section"><legend>Sons et voix</legend>
+        ${coche('mpVoix', 'voix', 'Le robot parle avec la voix de l\'ordinateur', true)}
+        ${coche('mpLecture', 'lecture', 'Lire les consignes à voix haute', false)}
+        ${coche('mpSon', 'sonAlertes', 'Petits sons (réussite, alertes)', true)}</fieldset>
+      <p class="petit">Ces choix restent sur cet appareil. Les façons de programmer sont choisies par ton enseignant.</p>
+      <div class="dlg-pied"><button value="ok" class="go">Fermer</button></div></form>`;
+    document.body.appendChild(d);
+    const v = d.querySelector('[data-r=vitesseSim]'); v.value = String(R.get('vitesseSim') || 1); if (!v.value) v.value = '1';
+    d.addEventListener('change', e => {
+      const t = e.target, k = t.dataset.r; if (!k) return;
+      R.set(k, t.type === 'checkbox' ? t.checked : JC.nb(t.value, 1));
+      if (k === 'grand') { document.body.classList.toggle('grand', t.checked); const ws = JC.ModeBlocs.ws && JC.ModeBlocs.ws(); if (ws) ws.setScale(t.checked ? 1.25 : (R.get('niveau') === 'debutant' ? 1.1 : .85)); }
+    });
+    d.addEventListener('click', async e => {
+      const b = e.target.closest('[data-emo]'); if (!b) return;
+      try { await S().choisirEmoji(J(), b.dataset.emo); role.eleve.emoji = b.dataset.emo; role.eleve.avatar_choisi = true;
+        d.querySelectorAll('[data-emo]').forEach(x => x.setAttribute('aria-checked', x === b)); d.querySelector('.me-emoji').textContent = b.dataset.emo; majPuce(); JC.app.toast('Nouvelle icône : ' + b.dataset.emo); }
+      catch (x) { JC.app.toast(S().erreur(x).message); }
+    });
+    d.showModal();
+  }
+
+  /* ----- Mon espace : profil et projets ----- */
+  let espaceOnglet = 'en_cours';
+  async function ouvrirMonEspace() {
+    await envoyerProjet(true).catch(() => { });
+    let liste = [];
+    try { liste = await S().mesProjets(J()); } catch (x) { JC.app.toast(S().erreur(x).message); }
+    const par = role.classe.parametres || {};
+    let d = $('#dlgMonEspace'); if (!d) { d = document.createElement('dialog'); d.id = 'dlgMonEspace'; d.className = 'dlg large'; document.body.appendChild(d); d.addEventListener('click', clicMonEspace); }
+    const groupes = { en_cours: liste.filter(p => p.statut === 'en_cours'), termine: liste.filter(p => p.statut === 'termine'), equipe: liste.filter(p => (p.membres || []).length > 1) };
+    const NOMS = { en_cours: 'En cours', termine: 'Terminés', equipe: 'En équipe' };
+    const carte = p => {
+      const autres = (p.membres || []).filter(m => m.id !== role.eleve.id);
+      return `<article class="pj-carte${projet && p.id === projet.id ? ' actuel' : ''}"><div class="pj-ico" aria-hidden="true">${ICONES_MODE[p.icone] || '🤖'}</div>
+        <div class="pj-info"><b>${esc(p.titre)}</b><small>Créé le ${new Date(p.cree).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' })} · modifié le ${new Date(p.mis_a_jour).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' })}${p.modifie_par && autres.length ? ' par ' + esc(p.modifie_par) : ''}</small>
+        <span class="pj-statut ${p.statut}">${p.statut === 'termine' ? '✓ Terminé' : 'En cours'}</span>${projet && p.id === projet.id ? ' <span class="pj-statut ouvert">Ouvert</span>' : ''}
+        ${autres.length ? `<span class="pj-membres">Avec ${autres.map(m => `<span>${visage(m)} ${esc(m.prenom)}</span>`).join(', ')}</span>` : ''}</div>
+        <div class="pj-actions"><button type="button" class="go" data-p="ouvrir" data-id="${esc(p.id)}">Ouvrir</button>
+        <button type="button" data-p="statut" data-id="${esc(p.id)}" data-statut="${p.statut === 'termine' ? 'en_cours' : 'termine'}">${p.statut === 'termine' ? 'Reprendre' : 'Terminé !'}</button>
+        <button type="button" data-p="renommer" data-id="${esc(p.id)}" data-titre="${esc(p.titre)}">Renommer</button>
+        ${par.collaboration && p.proprietaire ? `<button type="button" data-p="inviter" data-id="${esc(p.id)}">Inviter…</button>` : ''}
+        <button type="button" class="danger" data-p="${p.proprietaire ? 'supprimer' : 'quitter'}" data-id="${esc(p.id)}" data-titre="${esc(p.titre)}">${p.proprietaire ? 'Supprimer' : 'Quitter'}</button></div></article>`;
+    };
+    d.innerHTML = `<form method="dialog"><div class="me-tete"><span class="me-emoji" aria-hidden="true">${visage(role.eleve)}</span><div><h2>${esc(role.eleve.prenom)}</h2><p class="petit">${esc(role.classe.nom)}</p></div>
+        <button type="button" data-p="parametres">Mes paramètres</button><span class="me-espace"></span><button type="button" data-p="defis">Mes défis</button><button type="button" data-p="sortir" class="danger">Se déconnecter</button></div>
+      <div class="me-barre"><div class="ee-onglets" role="tablist">${Object.entries(NOMS).map(([k, n]) => `<button type="button" role="tab" data-onglet-pj="${k}" aria-selected="${espaceOnglet === k}">${n} <span class="petit">(${groupes[k].length})</span></button>`).join('')}</div>
+        <button type="button" class="go" data-p="nouveau">+ Nouveau projet</button></div>
+      <div class="pj-liste">${groupes[espaceOnglet].map(carte).join('') || `<p class="petit">${espaceOnglet === 'equipe' ? (par.collaboration ? 'Aucun projet en équipe. Crée un projet puis clique sur « Inviter… ».' : 'Le travail en équipe n\'est pas ouvert par ton enseignant.') : 'Aucun projet ici pour l\'instant.'}</p>`}</div>
+      <div class="dlg-pied"><button value="ok">Fermer</button></div></form>`;
+    if (!d.open) d.showModal();
+  }
+  async function clicMonEspace(e) {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ongletPj) { espaceOnglet = b.dataset.ongletPj; return ouvrirMonEspace(); }
+    const a = b.dataset.p, id = b.dataset.id, d = $('#dlgMonEspace');
+    if (a === 'ouvrir') { d.close(); return ouvrirProjet(id); }
+    if (a === 'nouveau') return JC.app.demanderNom ? JC.app.demanderNom('Nouveau projet', 'Mon projet', nom => { d.close(); nouveauProjet(nom); }) : (d.close(), nouveauProjet('Mon projet'));
+    if (a === 'statut') { try { await S().projetModifier(J(), id, null, b.dataset.statut); if (projet && projet.id === id) projet.statut = b.dataset.statut; if (b.dataset.statut === 'termine') JC.celebrer && JC.celebrer(true); } catch (x) { JC.app.toast(S().erreur(x).message); } return ouvrirMonEspace(); }
+    if (a === 'renommer') return JC.app.demanderNom('Renommer le projet', b.dataset.titre, async nom => { try { await S().projetModifier(J(), id, nom, null); if (projet && projet.id === id) { projet.titre = nom; $('#nomProg').value = nom; JC.app.courant().nom = nom; } } catch (x) { JC.app.toast(S().erreur(x).message); } ouvrirMonEspace(); });
+    if (a === 'supprimer' || a === 'quitter') return JC.app.confirmer((a === 'supprimer' ? 'Supprimer définitivement « ' : 'Quitter le projet « ') + b.dataset.titre + ' » ?', async () => {
+      try { await S().projetQuitter(J(), id); if (projet && projet.id === id) { projet = null; arreterSuivi(); await ouvrirProjetDeDepart(); } } catch (x) { JC.app.toast(S().erreur(x).message); } ouvrirMonEspace(); });
+    if (a === 'inviter') return inviter(id);
+    if (a === 'parametres') { d.close(); return ouvrirParametres(); }
+    if (a === 'defis') { d.close(); return JC.Espace.mesDefis(); }
+    if (a === 'sortir') { d.close(); return JC.Espace.deconnexion(); }
+  }
+  async function inviter(id) {
+    let cam = []; try { cam = await S().camarades(J()); } catch (x) { return JC.app.toast(S().erreur(x).message); }
+    if (!cam.length) return JC.app.toast('Aucun camarade à inviter pour l\'instant.');
+    JC.app.message('Inviter des camarades', '<p>Coche les camarades qui travailleront avec toi. Ils verront ce projet dans leur espace.</p><div class="inv-liste">' +
+      cam.map(c => `<label class="coche"><input type="checkbox" value="${esc(c.id)}"> <span aria-hidden="true">${visage(c)}</span> ${esc(c.prenom)}</label>`).join('') +
+      '</div><div class="dlg-barre"><button type="button" class="go" onclick="JC.Espace._inviter(\'' + esc(id) + '\')">Inviter</button></div>');
+  }
+  async function confirmerInvitation(id) {
+    const ids = [...document.querySelectorAll('#dlgMessage .inv-liste input:checked')].map(i => i.value);
+    $('#dlgMessage').close(); if (!ids.length) return;
+    try { const r = await S().projetInviter(J(), id, ids); JC.app.toast(r.ajoutes + ' camarade(s) invité(s).'); } catch (x) { JC.app.toast(S().erreur(x).message); }
+    ouvrirMonEspace();
   }
 
   /* =============================== ENSEIGNANT =============================== */
@@ -215,27 +445,28 @@
     if (!ens.classe) { z.innerHTML = '<div class="ee-vide"><h2>Bienvenue !</h2><p>Créez votre première classe à gauche. Vous obtiendrez un code de classe à donner aux élèves.</p></div>'; return; }
     try {
       const id = ens.classe.id;
-      [ens.eleves, ens.planif, ens.resultats] = await Promise.all([S().eleves(id), S().planification(id), S().resultats(id)]);
+      [ens.eleves, ens.planif, ens.resultats, ens.projets] = await Promise.all([S().eleves(id), S().planification(id), S().resultats(id), S().projetsClasse(id).catch(() => [])]);
     } catch (x) { return JC.app.toast(S().erreur(x).message); }
     rendreClasse();
   }
-  const ONGLETS = { eleves: 'Élèves', planif: 'Planification', resultats: 'Résultats', reglages: 'Réglages de la classe' };
+  const ONGLETS = { eleves: 'Élèves', planif: 'Planification', resultats: 'Résultats', projets: 'Projets', reglages: 'Réglages de la classe' };
   function rendreClasse() {
     const c = ens.classe, z = esp.querySelector('.ee-classe');
     z.innerHTML = `<div class="ee-entete"><div><h2>${esc(c.nom)}</h2><p class="petit">${ens.eleves.length} élève(s) · ${ens.planif.length} défi(s) planifié(s)</p></div>
         <div class="ee-code" title="Code de classe"><small>Code de classe</small><b>${esc(c.code)}</b></div>
         <button type="button" data-e="projeter">Projeter le code</button><button type="button" data-e="cartes">Imprimer les cartes</button></div>
       <div class="ee-onglets" role="tablist">${Object.entries(ONGLETS).map(([k, n]) => `<button type="button" role="tab" data-onglet="${k}" aria-selected="${ens.onglet === k}">${n}</button>`).join('')}</div>
-      <div class="ee-panneau">${({ eleves: vueEleves, planif: vuePlanif, resultats: vueResultats, reglages: vueReglages })[ens.onglet]()}</div>`;
+      <div class="ee-panneau">${({ eleves: vueEleves, planif: vuePlanif, resultats: vueResultats, projets: vueProjets, reglages: vueReglages })[ens.onglet]()}</div>`;
   }
   /* ----- Élèves ----- */
   function vueEleves() {
     return `<form class="ee-ajout" data-f="eleves"><label for="eePrenoms">Ajouter des élèves : un prénom par ligne (pas de nom de famille)</label>
         <textarea id="eePrenoms" rows="4" placeholder="Léa\nOmar\nZoé B."></textarea><button class="go">Ajouter</button></form>` +
-      (ens.eleves.length ? `<table class="ee-table"><thead><tr><th>Élève</th><th>Code en images</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${ens.eleves.map(e => `<tr class="${e.actif ? '' : 'inactif'}">
-        <td><span aria-hidden="true">${avatar(e.avatar)}</span> ${esc(e.prenom)}${e.actif ? '' : ' <span class="petit">(désactivé)</span>'}</td>
+      (ens.eleves.length ? `<table class="ee-table"><thead><tr><th>Élève</th><th>Niveau et méthodes</th><th>Code en images</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${ens.eleves.map(e => `<tr class="${e.actif ? '' : 'inactif'}">
+        <td><span aria-hidden="true">${visage(e)}</span> ${esc(e.prenom)}${e.actif ? '' : ' <span class="petit">(désactivé)</span>'}${e.avatar_choisi ? '' : ' <span class="petit">(emoji à choisir)</span>'}</td>
+        <td class="petit">${resumeEleve(e)}</td>
         <td class="ee-imgs">${imagesDe(e.code_images).map(([m, n]) => `<span title="${n}">${m}</span>`).join('')} <span class="petit">${imagesDe(e.code_images).map(x => x[1]).join(', ')}</span></td>
-        <td class="ee-actions"><button type="button" data-code="${esc(e.id)}">Nouveau code</button><button type="button" data-actif="${esc(e.id)}">${e.actif ? 'Désactiver' : 'Réactiver'}</button><button type="button" class="danger" data-suppr="${esc(e.id)}">Retirer</button></td></tr>`).join('')}</tbody></table>`
+        <td class="ee-actions"><button type="button" data-fiche="${esc(e.id)}">Modifier</button><button type="button" data-code="${esc(e.id)}">Nouveau code</button><button type="button" data-actif="${esc(e.id)}">${e.actif ? 'Désactiver' : 'Réactiver'}</button><button type="button" class="danger" data-suppr="${esc(e.id)}">Retirer</button></td></tr>`).join('')}</tbody></table>`
         : '<p class="petit">Aucun élève pour l\'instant.</p>');
   }
   /* ----- Planification ----- */
@@ -287,7 +518,7 @@
     return `<div class="ee-barre"><button type="button" data-e="actualiser">Actualiser</button><button type="button" data-e="csv">Exporter (tableur)</button>
         <p class="petit">★ réussi avec étoile · ✓ réussi · … essayé sans réussir (le petit nombre = essais) · clic : voir le programme de l'élève.</p></div>
       <div class="ee-grille-zone"><table class="ee-table ee-grille"><thead><tr><th>Élève</th>${pl.map(p => `<th class="rot" title="${esc(titreDefi(p).titre)}"><span>${esc(titreDefi(p).titre)}</span></th>`).join('')}<th>Réussis</th></tr></thead>
-      <tbody>${ens.eleves.filter(e => e.actif).map(e => `<tr><th scope="row"><span aria-hidden="true">${avatar(e.avatar)}</span> ${esc(e.prenom)}</th>${pl.map(p => cellule(e, p)).join('')}<td class="rc-total">${pl.filter(p => (R[e.id + '|' + p.defi_id] || {}).reussi).length} / ${pl.length}</td></tr>`).join('')}</tbody>
+      <tbody>${ens.eleves.filter(e => e.actif).map(e => `<tr><th scope="row"><span aria-hidden="true">${visage(e)}</span> ${esc(e.prenom)}</th>${pl.map(p => cellule(e, p)).join('')}<td class="rc-total">${pl.filter(p => (R[e.id + '|' + p.defi_id] || {}).reussi).length} / ${pl.length}</td></tr>`).join('')}</tbody>
       <tfoot><tr><th>Classe</th>${pl.map(p => `<td class="rc-pct">${pct(p)} %</td>`).join('')}<td></td></tr></tfoot></table></div>`;
   }
   function voirProgramme(id) {
@@ -311,10 +542,74 @@
       <label class="champ">Nom de la classe <input id="erNom" maxlength="60" value="${esc(c.nom)}"></label>
       <label class="champ">Niveau des élèves <select id="erNiveau"><option value="avance"${c.niveau === 'avance' ? ' selected' : ''}>8–12 ans</option><option value="debutant"${c.niveau === 'debutant' ? ' selected' : ''}>4–7 ans</option></select></label>
       <fieldset class="exiges"><legend>Méthodes de programmation permises aux élèves</legend>${Object.entries(NOMS_MODES).map(([k, n]) => `<label class="coche"><input type="checkbox" name="erOnglet" value="${k}"${on.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</fieldset>
+      <fieldset class="exiges"><legend>Adaptation et langages</legend>
+        <label class="coche"><input type="checkbox" id="erAuto"${par.niveauAuto ? ' checked' : ''}> Adapter automatiquement les méthodes au niveau de chaque élève (4–7 ans : pas de mode Texte)</label>
+        <label class="coche"><input type="checkbox" id="erPython"${par.python !== false ? ' checked' : ''}> Permettre Python dans le mode Texte (8–12 ans)</label></fieldset>
+      <fieldset class="exiges"><legend>Profil et travail en équipe</legend>
+        <label class="coche"><input type="checkbox" id="erEmoji"${par.emojiModifiable !== false ? ' checked' : ''}> Les élèves peuvent changer leur emoji après le premier choix</label>
+        <label class="coche"><input type="checkbox" id="erCollab"${par.collaboration ? ' checked' : ''}> Les élèves peuvent inviter des camarades dans leurs projets</label></fieldset>
+      <p class="petit">Un élève ne voit jamais ces réglages. Pour un élève en particulier, utilisez « Modifier » dans l'onglet Élèves.</p>
       <div class="dlg-barre"><button class="go">Enregistrer</button></div></form>
       <div class="ee-danger"><h3>Fin d'année</h3><p class="petit">Archiver : les élèves ne peuvent plus se connecter, les résultats sont gardés. Supprimer : tout est effacé définitivement.</p>
       <div class="dlg-barre"><button type="button" data-e="archiver">${c.archivee ? 'Désarchiver' : 'Archiver la classe'}</button><button type="button" class="danger" data-e="supprimerClasse">Supprimer la classe…</button></div></div>`;
   }
+  /* ----- Réglages d'un élève (calcul identique à modes_effectifs côté serveur) ----- */
+  const TOUS_MODES = Object.keys(NOMS_MODES), JEUNES = ['blocs', 'fleches', 'trace', 'voix', 'telecommande'];
+  function modesDe(e) {
+    const par = ens.classe.parametres || {};
+    if (Array.isArray(e.modes) && e.modes.length) return TOUS_MODES.filter(m => e.modes.includes(m));
+    let b = Array.isArray(par.onglets) && par.onglets.length ? par.onglets : TOUS_MODES;
+    if (par.niveauAuto && (e.niveau || ens.classe.niveau) === 'debutant') b = b.filter(m => JEUNES.includes(m));
+    b = TOUS_MODES.filter(m => b.includes(m)); return b.length ? b : ['fleches'];
+  }
+  function resumeEleve(e) {
+    const niv = e.niveau || ens.classe.niveau;
+    return (niv === 'debutant' ? '4–7 ans' : '8–12 ans') + (e.niveau ? ' (choisi)' : '') + ' · ' + modesDe(e).map(m => NOMS_MODES[m]).join(', ') + (Array.isArray(e.modes) && e.modes.length ? ' (choisies)' : '');
+  }
+  function ficheEleve(id) {
+    const e = ens.eleves.find(x => x.id === id); if (!e) return;
+    const perso = Array.isArray(e.modes) && e.modes.length;
+    let d = $('#dlgFicheEleve'); if (d) d.remove();
+    d = document.createElement('dialog'); d.id = 'dlgFicheEleve'; d.className = 'dlg';
+    d.innerHTML = `<form method="dialog"><h2><span aria-hidden="true">${visage(e)}</span> ${esc(e.prenom)}</h2>
+      <label class="champ">Prénom <input id="feNom" maxlength="40" value="${esc(e.prenom)}"></label>
+      <label class="champ">Niveau <select id="feNiveau"><option value="">Celui de la classe (${ens.classe.niveau === 'debutant' ? '4–7 ans' : '8–12 ans'})</option><option value="debutant"${e.niveau === 'debutant' ? ' selected' : ''}>4–7 ans</option><option value="avance"${e.niveau === 'avance' ? ' selected' : ''}>8–12 ans</option></select></label>
+      <fieldset class="exiges"><legend>Méthodes de programmation</legend>
+        <label class="coche"><input type="radio" name="feQuelles" value="classe"${perso ? '' : ' checked'}> Celles de la classe</label>
+        <label class="coche"><input type="radio" name="feQuelles" value="perso"${perso ? ' checked' : ''}> Seulement celles-ci :</label>
+        <div class="fe-modes">${TOUS_MODES.map(m => `<label class="coche"><input type="checkbox" name="feMode" value="${m}"${(perso ? e.modes : modesDe(e)).includes(m) ? ' checked' : ''}> ${NOMS_MODES[m]}</label>`).join('')}</div></fieldset>
+      <fieldset class="exiges"><legend>Emoji</legend><p class="petit">Actuel : <span style="font-size:22px">${visage(e)}</span> ${e.avatar_choisi ? '(choisi par l\'élève)' : '(pas encore choisi)'}</p>
+        <label class="coche"><input type="checkbox" id="feEmoji"> Lui redemander de choisir son emoji à la prochaine connexion</label></fieldset>
+      <p class="acc-err" id="feErr" role="alert"></p>
+      <div class="dlg-pied"><button value="annuler">Annuler</button><button type="button" class="go" id="feOk">Enregistrer</button></div></form>`;
+    document.body.appendChild(d); d.showModal();
+    d.querySelector('.fe-modes').addEventListener('change', () => { d.querySelector('[name=feQuelles][value=perso]').checked = true; });
+    d.querySelector('#feOk').onclick = async () => {
+      const quelles = d.querySelector('[name=feQuelles]:checked').value, modes = [...d.querySelectorAll('[name=feMode]:checked')].map(i => i.value);
+      if (quelles === 'perso' && !modes.length) { d.querySelector('#feErr').textContent = 'Cochez au moins une méthode.'; return; }
+      const champs = { prenom: d.querySelector('#feNom').value.trim().slice(0, 40) || e.prenom, niveau: d.querySelector('#feNiveau').value || null, modes: quelles === 'perso' ? modes : null };
+      if (d.querySelector('#feEmoji').checked) Object.assign(champs, { avatar_choisi: false });
+      try { await S().majEleve(e.id, champs); d.close(); JC.app.toast('Profil de ' + champs.prenom + ' enregistré. Il s\'appliquera à sa prochaine connexion.'); await chargerClasse(); } catch (x) { d.querySelector('#feErr').textContent = S().erreur(x).message; }
+    };
+  }
+  /* ----- Projets de la classe ----- */
+  function vueProjets() {
+    const P = ens.projets || [], nom = id => { const e = ens.eleves.find(x => x.id === id); return e ? visage(e) + ' ' + esc(e.prenom) : '—'; };
+    if (!P.length) return '<p class="petit">Aucun projet pour l\'instant. Les projets créés par les élèves (seuls ou en équipe) apparaîtront ici.</p>';
+    return `<div class="ee-barre"><button type="button" data-e="actualiser">Actualiser</button><p class="petit">${P.length} projet(s) · ${P.filter(p => (p.membres || []).length > 1).length} en équipe.</p></div>
+      <table class="ee-table"><thead><tr><th>Projet</th><th>Élèves</th><th>Statut</th><th>Créé</th><th>Modifié</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${P.map(p => `<tr>
+        <td><span aria-hidden="true">${ICONES_MODE[p.icone] || '🤖'}</span> <b>${esc(p.titre)}</b></td>
+        <td>${(p.membres || []).map(nom).join('<br>')}${(p.membres || []).length > 1 ? '<br><span class="petit">créé par ' + nom(p.proprietaire) + '</span>' : ''}</td>
+        <td><span class="pj-statut ${p.statut}">${p.statut === 'termine' ? 'Terminé' : 'En cours'}</span></td>
+        <td class="petit">${new Date(p.cree).toLocaleDateString('fr-CA')}</td><td class="petit">${new Date(p.mis_a_jour).toLocaleString('fr-CA', { dateStyle: 'short', timeStyle: 'short' })}${p.modifie_par ? '<br>par ' + nom(p.modifie_par) : ''}</td>
+        <td class="ee-actions"><button type="button" data-voirpj="${esc(p.id)}">Voir</button><button type="button" class="danger" data-supprpj="${esc(p.id)}">Supprimer</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  function voirProjet(id) {
+    const p = (ens.projets || []).find(x => x.id === id); if (!p) return;
+    JC.app.message(esc(p.titre), `<p>${(p.membres || []).map(m => { const e = ens.eleves.find(x => x.id === m); return e ? visage(e) + ' ' + esc(e.prenom) : ''; }).join(', ')} · ${p.statut === 'termine' ? 'Terminé' : 'En cours'} · version ${p.version}</p>
+      <p class="petit">Méthode : ${NOMS_MODES[p.icone] || '—'} · Programme (langage texte) :</p><pre class="ee-prog">${esc(p.apercu || '(programme vide ou non convertible en texte)')}</pre>`);
+  }
+
   /* ----- Cartes de connexion et projection ----- */
   const adresse = () => location.href.split('#')[0];
   function projeter() {
@@ -324,7 +619,7 @@
   }
   function imprimerCartes() {
     const c = ens.classe, el = ens.eleves.filter(e => e.actif); if (!el.length) return JC.app.toast('Ajoutez d\'abord des élèves.');
-    const carte = e => `<div class="carte"><div class="h"><b>Je Code</b><span>${esc(c.nom)}</span></div><div class="p">${avatar(e.avatar)} ${esc(e.prenom)}</div>
+    const carte = e => `<div class="carte"><div class="h"><b>Je Code</b><span>${esc(c.nom)}</span></div><div class="p">${visage(e)} ${esc(e.prenom)}</div>
       <div class="c">Code de classe : <b>${esc(c.code)}</b></div><div class="i">${imagesDe(e.code_images).map(([m, n], k) => `<span><em>${k + 1}</em>${m}<small>${n}</small></span>`).join('')}</div>
       <div class="u">${esc(adresse())}</div></div>`;
     const css = '@page{size:letter;margin:10mm}body{font-family:Arial,sans-serif;margin:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.carte{border:2px dashed #888;border-radius:10px;padding:8px 10px;break-inside:avoid;display:grid;gap:4px}' +
@@ -349,6 +644,9 @@
     if (a === 'actualiser') { await chargerClasse(); JC.app.toast('Résultats à jour.'); }
     if (a === 'csv') exporterCSV();
     if (d.prog) voirProgramme(d.prog);
+    if (d.fiche) ficheEleve(d.fiche);
+    if (d.voirpj) voirProjet(d.voirpj);
+    if (d.supprpj) { const pj = ens.projets.find(x => x.id === d.supprpj); JC.app.confirmer('Supprimer le projet « ' + pj.titre + ' » ? Les élèves ne le verront plus.', () => action(() => S().supprimerProjet(pj.id), 'Projet supprimé.')); }
     if (d.code) { const el = ens.eleves.find(x => x.id === d.code); JC.app.confirmer('Donner un nouveau code en images à ' + el.prenom + ' ? Il faudra lui donner une nouvelle carte.', () => action(() => S().nouveauCodeImages(d.code), 'Nouveau code créé.')); }
     if (d.actif) { const el = ens.eleves.find(x => x.id === d.actif); action(() => S().majEleve(el.id, { actif: !el.actif })); }
     if (d.suppr) { const el = ens.eleves.find(x => x.id === d.suppr); JC.app.confirmer('Retirer ' + el.prenom + ' et effacer ses résultats ?', () => action(() => S().supprimerEleve(el.id), 'Élève retiré.')); }
@@ -374,13 +672,18 @@
     if (f === 'reglages') {
       const onglets = [...esp.querySelectorAll('[name=erOnglet]:checked')].map(i => i.value); if (!onglets.length) return JC.app.toast('Gardez au moins une méthode.');
       const nom = $('#erNom').value.trim() || ens.classe.nom;
-      try { await S().majClasse(ens.classe.id, { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets }) }); await chargerClasses(ens.classe.id); JC.app.toast('Réglages enregistrés.'); } catch (x) { JC.app.toast(S().erreur(x).message); }
+      try { await S().majClasse(ens.classe.id, { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets, niveauAuto: $('#erAuto').checked, python: $('#erPython').checked, emojiModifiable: $('#erEmoji').checked, collaboration: $('#erCollab').checked }) }); await chargerClasses(ens.classe.id); JC.app.toast('Réglages enregistrés.'); } catch (x) { JC.app.toast(S().erreur(x).message); }
     }
   }
 
   /* =============================== DÉMARRAGE =============================== */
   JC.Espace = {
     role: () => role.type,
+    _conflit: c => resoudreConflit(c),
+    _inviter: id => confirmerInvitation(id),
+    monEspace: () => ouvrirMonEspace(),
+    parametres: () => ouvrirParametres(),
+    projet: () => projet,
     deconnexion: () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); return deconnexionEleve(); },
     mesDefis: () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); chargerDefisEleve().then(() => { JC.Atelier.cartesDefis(); $('#dlgDefis').showModal(); }); },
     async demarrer() {

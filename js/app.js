@@ -33,7 +33,11 @@
   JC.bus.on('sim-etape', n => JC.bus.emit('journal', { t: 'Destination ' + n + ' atteinte !', type: 'var' }));
 
   /* ---------- Modes ---------- */
+  /* Profil élève : méthodes et niveau imposés par l'enseignant (JC.app.restreindre). */
+  let restrictions = null;
+  const permis = id => !restrictions || restrictions.modes.includes(id);
   function afficherMode(id) {
+    if (!permis(id)) id = restrictions.modes.includes(modeActif) ? modeActif : restrictions.modes[0];
     if (MODES[modeActif] && MODES[modeActif].quitter && id !== modeActif) MODES[modeActif].quitter();
     modeActif = id;
     $$('.onglets [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === id));
@@ -54,9 +58,10 @@
   /* ---------- Conversion entre les méthodes ---------- */
   const CIBLES = { blocs: ['fleches', 'texte'], fleches: ['blocs', 'texte'], trace: ['fleches', 'blocs', 'texte'], texte: ['blocs', 'fleches'], voix: ['blocs', 'fleches', 'texte'] };
   function menuConvertir() {
+    if (restrictions) return;   /* profil élève : pas de conversion */
     const menu = $('#menuConvertir'), b = $('#btnConvertir');
     if (!menu.hidden) { menu.hidden = true; return; }
-    const cibles = CIBLES[modeActif] || [];
+    const cibles = (CIBLES[modeActif] || []).filter(permis);
     menu.innerHTML = cibles.map(c => '<button type="button" role="menuitem" data-cible="' + c + '">' + NOMS_MODES[NOMS_MODES[c] ? c : c] + '</button>').join('') || '<span class="petit">Rien à convertir ici.</span>';
     const r = b.getBoundingClientRect(); menu.style.top = (r.bottom + 4) + 'px'; menu.style.left = Math.max(8, r.right - 220) + 'px'; menu.hidden = false;
   }
@@ -209,7 +214,7 @@
   }
   async function sauver(silencieux) {
     if (!courant) return; collecter();
-    try { await JC.Stockage.ecrire(courant); localStorage.setItem('jecode.dernier', courant.id); $('#etatSauve').textContent = 'Enregistré'; if (!silencieux) toast('Programme enregistré dans ce navigateur.'); }
+    try { await JC.Stockage.ecrire(courant); localStorage.setItem('jecode.dernier', courant.id); $('#etatSauve').textContent = 'Enregistré'; JC.bus.emit('programme-sauve', courant); if (!silencieux) toast('Programme enregistré dans ce navigateur.'); }
     catch (e) { $('#etatSauve').textContent = 'Non enregistré'; message('Enregistrement impossible', '<p>' + JC.esc(e.message) + '</p><p>Utilise « Exporter » pour garder une copie.</p>'); }
   }
   function sauverBientot() { if (enChargement) return; $('#etatSauve').textContent = 'Modifications…'; clearTimeout(minuterie); minuterie = setTimeout(() => sauver(true), 1200); }
@@ -249,6 +254,7 @@
 
   /* ---------- Niveau ---------- */
   function appliquerNiveau(n, silencieux) {
+    if (restrictions && restrictions.niveau) n = restrictions.niveau;
     JC.reglages.set('niveau', n);
     document.body.classList.toggle('debutant', n === 'debutant');
     $$('[data-niveau]').forEach(b => b.setAttribute('aria-pressed', b.dataset.niveau === n));
@@ -307,6 +313,7 @@
 
   /* ---------- Réglages ---------- */
   function dlgReglages() {
+    if (restrictions) return;   /* profil élève : aucun réglage */
     $('#rgCase').value = JC.reglages.get('caseCm'); $('#rgVitesse').value = String(JC.reglages.get('vitesseSim'));
     $('#rgSeuil').value = JC.reglages.get('seuil'); $('#rgSeuilVal').textContent = JC.reglages.get('seuil');
     $('#rgVoix').checked = JC.reglages.get('voix'); $('#rgVoixEnLigne').checked = !!JC.reglages.get('voixEnLigne'); $('#rgIntro').checked = JC.reglages.get('intro') !== false; $('#rgInverser').checked = JC.reglages.get('inverser'); $('#rgSonAlertes').checked = JC.reglages.get('sonAlertes');
@@ -317,6 +324,14 @@
   Object.assign(JC.app, {
     modes: MODES, modeActif: () => modeActif, courant: () => courant, collecter, sauver, afficherMode, choisirRobot, chargerMonde, appliquerNiveau,
     dlgReglages: () => dlgReglages(),
+    /* r = { modes: [...], niveau, python } ou null pour tout libérer. */
+    restreindre(r) {
+      restrictions = r && Array.isArray(r.modes) && r.modes.length ? r : null;
+      $$('.onglets [role=tab]').forEach(b => { b.hidden = !permis(b.dataset.mode); });
+      if (restrictions) { if (restrictions.niveau) appliquerNiveau(restrictions.niveau, true); if (restrictions.python === false && JC.ModeTexte.forcerFrancais) JC.ModeTexte.forcerFrancais(); afficherMode(modeActif); }
+      document.body.classList.toggle('sans-python', !!(restrictions && restrictions.python === false));
+    },
+    restrictions: () => restrictions, demanderNom,
     async nouveauProgramme(p) { if (courant) await sauver(true); ouvrirProgramme(p); await sauver(true); }
   });
 
@@ -366,7 +381,7 @@
     $('#btnBt').onclick = dlgBt;
     $('#btConnecter').onclick = () => JC.Bluetooth.rechercher(JC.app.profil());
     $('#btDeconnecter').onclick = () => JC.Bluetooth.deconnecter();
-    $$('[data-niveau]').forEach(b => { b.onclick = () => { appliquerNiveau(b.dataset.niveau); if (b.dataset.niveau === 'debutant' && modeActif === 'texte') afficherMode('fleches'); }; });
+    $$('[data-niveau]').forEach(b => { b.onclick = () => { if (restrictions) return; appliquerNiveau(b.dataset.niveau); if (b.dataset.niveau === 'debutant' && modeActif === 'texte') afficherMode('fleches'); }; });
     $('#nomProg').addEventListener('input', sauverBientot);
     $('#btnEnr').onclick = () => sauver(false);
     $('#btnProgs').onclick = dlgProgs;
@@ -392,7 +407,7 @@
         }); break;
       }
     });
-    $('#btnReglages').onclick = dlgReglages;
+    $('#btnReglages').onclick = () => { if (!restrictions) dlgReglages(); };
     $('#rgCase').onchange = e => JC.reglages.set('caseCm', JC.clamp(JC.nb(e.target.value, 20), 5, 100));
     $('#rgVitesse').onchange = e => JC.reglages.set('vitesseSim', JC.nb(e.target.value, 1));
     $('#rgSeuil').oninput = e => { JC.reglages.set('seuil', +e.target.value); $('#rgSeuilVal').textContent = e.target.value; };

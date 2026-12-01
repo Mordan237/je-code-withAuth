@@ -60,6 +60,20 @@ Une case du simulateur correspond à **20 cm** sur le plancher, une valeur modif
 | **Présentation** | Le bouton *Présenter* passe en plein écran, avec un grand simulateur à côté du programme (tableau interactif). |
 | **4–7 ans** | Les blocs ont des pictogrammes. Les consignes, les flèches et les blocs sont lus à voix haute. Une option *Grands boutons* est offerte pour les écrans tactiles. |
 
+## 2 undecies. Version 2.2
+
+- **Flèches** : virages en fractions de tour — ¼ de tour à gauche / à droite (90°), ½ tour à gauche / à droite (180°).
+- **Profil élève** : plus de bouton « Convertir vers… ». Le prénom ouvre un menu : Mes projets, Mes défis, Mes badges, **Mes paramètres** (icône, grands boutons, vitesse du simulateur, animation de démarrage, voix, lecture à voix haute, sons — rien sur la programmation), Se déconnecter.
+- Changer d'icône est permis par défaut ; l'enseignant peut le retirer dans les réglages de la classe.
+
+## 2 decies. Version 2.1 : profils élèves contrôlés par l'enseignant, projets, équipe
+
+- **Profil élève épuré** : aucun bouton Réglages, aucun sélecteur d'âge ; les méthodes de programmation, le niveau et Python sont fixés par l'enseignant (classe ou élève par élève) et recalculés par le serveur (`modes_effectifs`). Le serveur refuse d'enregistrer un projet dans une méthode non permise.
+- **Emoji** : choisi à la première connexion ; modifiable ensuite seulement si l'enseignant le permet (vérifié par le serveur).
+- **Mes projets** (sous le prénom) : en cours, terminés, en équipe ; titre, dates, statut, icône de la méthode ; enregistrement automatique sur le serveur.
+- **Travail en équipe** : le créateur invite des camarades de sa classe (si l'enseignant l'a permis) ; chacun garde son compte ; versions contrôlées (avertissement si un camarade a modifié entre-temps) ; vérification toutes les 15 s.
+- **Enseignant** : fiche élève (prénom, niveau, méthodes, redemander l'emoji), réglages de classe (adaptation automatique au niveau, Python, emoji modifiable, équipe), onglet Projets.
+
 ## 2 nonies. Version 2.0 : accès élève et accès enseignant, par classe
 
 - **Accueil** : « Je suis élève », « Je suis enseignant », ou « Essayer sans compte ».

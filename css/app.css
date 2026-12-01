@@ -102,10 +102,10 @@ body.debutant .blocklyToolboxCategoryLabel{font-size:18px!important}
 
 /* ----- Flèches ----- */
 .fl{display:flex;flex-direction:column;gap:12px;padding:14px;height:100%;min-height:0}
-.fl-palette{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.fl-palette{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
 .fl-p{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;min-height:92px;color:#fff;border-radius:16px;font-size:13px;line-height:1.1}
 .fl-p svg{width:44px;height:44px}
-.fl-av,.fl-re{background:#2563eb}.fl-ga,.fl-dr{background:#0f766e}.fl-dt{background:#7c3aed}.fl-att{background:#b45309}.fl-stop{background:#dc2626}
+.fl-av,.fl-re{background:#2563eb}.fl-ga,.fl-dr{background:#0f766e}.fl-dt,.fl-dtg{background:#7c3aed}.fl-att{background:#b45309}.fl-stop{background:#dc2626}
 .fl-p:hover{filter:brightness(1.08)}
 .fl-cadre{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--surface2);border-radius:18px;padding:12px;gap:10px}
 .fl-entete{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -656,3 +656,35 @@ body.espace-ouvert{overflow:hidden}
 .ee-prog{background:var(--surface2);border-radius:8px;padding:10px;white-space:pre-wrap;font-size:13px;max-height:50vh;overflow:auto}
 .ee-projo{text-align:center}.ee-projo-code{display:block;font-size:64px;letter-spacing:.2em;color:var(--bleu);margin:10px 0}.ee-projo-qr svg{width:220px;height:220px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Profil élève : aucun réglage, aucun sélecteur d'âge (voir aussi JC.app.restreindre). */
+body.mode-eleve #btnReglages,body.mode-eleve .seg.niveau,body.mode-eleve #dlgReglages{display:none!important}
+body.sans-python [data-langue=py],body.sans-python #txTraduire{display:none!important}
+/* Emoji, Mon espace, projets */
+.acc-emojis{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;max-height:50vh;overflow:auto;padding:2px}
+.acc-emo{aspect-ratio:1;font-size:32px;border-radius:14px;min-height:0;padding:0}
+.compte-puce{display:inline-grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:6px;line-height:1.1;text-align:left;padding:3px 12px 3px 8px}
+.compte-puce span[aria-hidden]{grid-row:span 2;font-size:22px;align-self:center}.compte-puce .cp-sous{font-size:11px;font-weight:500;opacity:.8}
+.compte-puce .cp-sous:empty{display:none}
+.me-tete{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.me-tete h2{margin:0}.me-tete p{margin:0}.me-emoji{font-size:48px;line-height:1}.me-espace{flex:1}
+.me-barre{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:8px}.me-barre .ee-onglets{flex:1;margin:0 0 6px}
+.pj-liste{display:grid;gap:10px;margin-top:10px}
+.pj-carte{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center;border:1px solid var(--ligne);border-radius:14px;padding:10px 12px;background:var(--surface)}
+.pj-carte.actuel{border-color:var(--bleu);box-shadow:0 0 0 2px var(--bleu-pale)}
+.pj-ico{font-size:30px;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--bleu-pale)}
+.pj-info{display:grid;gap:3px;justify-items:start}.pj-info small{color:var(--doux)}
+.pj-statut{font-size:12px;font-weight:600;border-radius:99px;padding:1px 8px;background:var(--surface2)}.pj-statut.termine{background:#e8f5ec;color:#17713f}.pj-statut.ouvert{background:var(--bleu);color:#fff}
+.pj-membres{font-size:13px}.pj-membres span{white-space:nowrap}
+.pj-actions{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.pj-actions button{min-height:34px;padding:2px 12px;font-size:13px}
+.inv-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 10px;margin:8px 0}
+.fe-modes{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding-left:26px}
+
+/* Flèches : angle des virages (8–12 ans) */
+.fl-p{position:relative}.fl-angle{position:absolute;top:4px;right:6px;font-size:11px;font-weight:700;opacity:.9}
+body.debutant .fl-angle{display:none}
+/* Profil élève : pas de conversion entre méthodes */
+body.mode-eleve #btnConvertir,body.mode-eleve #menuConvertir{display:none!important}
+/* Menu et paramètres de l'élève */
+.menu-compte{min-width:230px}.menu-compte button{display:flex;gap:10px;align-items:center}.menu-compte button span[aria-hidden]{font-size:18px;width:24px;text-align:center}
+.mp-emoji{display:flex;align-items:center;gap:14px;margin-bottom:6px}.mp-emoji .me-emoji{font-size:44px}
+.mp-section{border:1px solid var(--ligne);border-radius:12px;padding:10px 14px;margin:10px 0;display:grid;gap:6px}.mp-section legend{font-weight:600;padding:0 6px}

@@ -15,7 +15,14 @@
     BLOQUE: 'Trop d\'essais. Attends 5 minutes ou demande à ton enseignant.',
     INTROUVABLE: 'Élève introuvable dans cette classe.',
     SESSION_EXPIREE: 'Ta session est terminée. Reconnecte-toi.',
-    DEFI_NON_PLANIFIE: 'Ce défi n\'est pas planifié pour ta classe.'
+    DEFI_NON_PLANIFIE: 'Ce défi n\'est pas planifié pour ta classe.',
+    EMOJI_VERROUILLE: 'Ton enseignant n\'a pas permis de changer d\'emoji.',
+    PROJET_INTROUVABLE: 'Ce projet n\'existe plus ou tu n\'en fais plus partie.',
+    METHODE_NON_PERMISE: 'Cette façon de programmer n\'est pas permise par ton enseignant.',
+    COLLABORATION_FERMEE: 'Ton enseignant n\'a pas ouvert le travail en équipe.',
+    PAS_PROPRIETAIRE: 'Seul l\'élève qui a créé le projet peut inviter des camarades.',
+    TROP_DE_PROJETS: 'Tu as trop de projets : supprime-en quelques-uns.',
+    PROJET_TROP_GROS: 'Ce projet est trop gros pour être enregistré.'
   };
   const erreur = e => {
     const m = String((e && (e.message || e.error_description || e.msg)) || e || '');
@@ -64,7 +71,20 @@
       sessionEleve: j => rpc('session_eleve', { p_jeton: j }),
       defisEleve: j => rpc('defis_eleve', { p_jeton: j }),
       envoyerResultat: (j, r) => rpc('envoyer_resultat', { p_jeton: j, p_defi: r.defi, p_reussi: r.reussi, p_etoile: r.etoile, p_nb: r.nb, p_programme: r.programme }),
-      deconnexionEleve: j => rpc('deconnexion_eleve', { p_jeton: j })
+      deconnexionEleve: j => rpc('deconnexion_eleve', { p_jeton: j }),
+      /* Version 2 : emoji et projets */
+      choisirEmoji: (j, e) => rpc('choisir_emoji', { p_jeton: j, p_emoji: e }),
+      camarades: j => rpc('camarades', { p_jeton: j }),
+      mesProjets: j => rpc('mes_projets', { p_jeton: j }),
+      projetOuvrir: (j, id) => rpc('projet_ouvrir', { p_jeton: j, p_projet: id }),
+      projetVersion: (j, id) => rpc('projet_version', { p_jeton: j, p_projet: id }),
+      projetCreer: (j, titre, contenu, apercu) => rpc('projet_creer', { p_jeton: j, p_titre: titre, p_contenu: contenu, p_apercu: apercu }),
+      projetEnregistrer: (j, id, contenu, apercu, version, forcer) => rpc('projet_enregistrer', { p_jeton: j, p_projet: id, p_contenu: contenu, p_apercu: apercu, p_version: version, p_forcer: !!forcer }),
+      projetModifier: (j, id, titre, statut) => rpc('projet_modifier', { p_jeton: j, p_projet: id, p_titre: titre || null, p_statut: statut || null }),
+      projetInviter: (j, id, eleves) => rpc('projet_inviter', { p_jeton: j, p_projet: id, p_eleves: eleves }),
+      projetQuitter: (j, id) => rpc('projet_quitter', { p_jeton: j, p_projet: id }),
+      async projetsClasse(classe) { return ok(await sb.from('projets').select('id,titre,statut,icone,apercu,version,cree,mis_a_jour,proprietaire,modifie_par,projet_membres(eleve_id)').eq('classe_id', classe).order('mis_a_jour', { ascending: false })).map(p => Object.assign(p, { membres: (p.projet_membres || []).map(m => m.eleve_id) })); },
+      async supprimerProjet(id) { ok(await sb.from('projets').delete().eq('id', id)); }
     };
   }
 
@@ -88,6 +108,17 @@
     }
     const sauver = b => ecrire(CLE, b);
     const attendre = v => new Promise(r => setTimeout(() => r(JC.copie(v)), 60));
+    const TOUS = ['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande'], JEUNES = ['blocs', 'fleches', 'trace', 'voix', 'telecommande'];
+    function modesEffectifs(b, e) {
+      const c = b.classes.find(x => x.id === e.classe_id), par = c.parametres || {};
+      if (Array.isArray(e.modes) && e.modes.length) return TOUS.filter(m => e.modes.includes(m));
+      let base = Array.isArray(par.onglets) && par.onglets.length ? par.onglets : TOUS;
+      if (par.niveauAuto && (e.niveau || c.niveau) === 'debutant') base = base.filter(m => JEUNES.includes(m));
+      base = TOUS.filter(m => base.includes(m)); return base.length ? base : ['fleches'];
+    }
+    const membreDe = (b, e, id) => { const p = (b.projets || []).find(x => x.id === id); if (!p || !p.membres.includes(e.id)) throw erreur('PROJET_INTROUVABLE'); return p; };
+    const verifier = (b, e, contenu) => { if (contenu && contenu.modeActif && !modesEffectifs(b, e).includes(contenu.modeActif)) throw erreur('METHODE_NON_PERMISE'); };
+    const prenomDe = (b, id) => (b.eleves.find(x => x.id === id) || {}).prenom || null;
     const moi = b => { if (!b.session) throw new Error('Connexion requise.'); return b.session; };
     const mienne = (b, classe) => { const c = b.classes.find(x => x.id === classe && x.enseignant_id === moi(b)); if (!c) throw new Error('Classe introuvable.'); return c; };
     const eleveJeton = (b, j) => { const id = b.jetons[j]; const e = id && b.eleves.find(x => x.id === id && x.actif); if (!e) throw erreur('SESSION_EXPIREE'); return e; };
@@ -108,20 +139,20 @@
       async eleves(classe) { const b = base(); mienne(b, classe); return attendre(b.eleves.filter(e => e.classe_id === classe).sort((a, c) => a.prenom.localeCompare(c.prenom, 'fr'))); },
       async ajouterEleves(classe, prenoms) { const b = base(); mienne(b, classe); const n = prenoms.map(p => p.trim()).filter(Boolean).map(p => ({ id: uid(), classe_id: classe, prenom: p.slice(0, 40), avatar: Math.floor(Math.random() * 12), code_images: alea(), actif: true, echecs: 0, cree: new Date().toISOString() })); b.eleves.push(...n); sauver(b); return attendre(n); },
       async majEleve(id, champs) { const b = base(); const e = b.eleves.find(x => x.id === id); mienne(b, e && e.classe_id); Object.assign(e, champs); sauver(b); return attendre(e); },
-      async supprimerEleve(id) { const b = base(); const e = b.eleves.find(x => x.id === id); mienne(b, e && e.classe_id); b.eleves = b.eleves.filter(x => x.id !== id); b.resultats = b.resultats.filter(r => r.eleve_id !== id); sauver(b); },
+      async supprimerEleve(id) { const b = base(); const e = b.eleves.find(x => x.id === id); mienne(b, e && e.classe_id); b.eleves = b.eleves.filter(x => x.id !== id); b.resultats = b.resultats.filter(r => r.eleve_id !== id); b.projets = (b.projets || []).filter(p => p.proprietaire !== id); (b.projets || []).forEach(p => { p.membres = p.membres.filter(m => m !== id); }); sauver(b); },
       async nouveauCodeImages(id) { const b = base(); const e = b.eleves.find(x => x.id === id); mienne(b, e && e.classe_id); e.code_images = alea(); Object.keys(b.jetons).forEach(j => { if (b.jetons[j] === id) delete b.jetons[j]; }); sauver(b); return attendre(e); },
       async planification(classe) { const b = base(); mienne(b, classe); return attendre(b.planification.filter(p => p.classe_id === classe).sort((a, c) => a.ordre - c.ordre)); },
       async planifier(lignes) { const b = base(); lignes.forEach(l => { mienne(b, l.classe_id); const x = b.planification.find(p => p.classe_id === l.classe_id && p.defi_id === l.defi_id); if (x) Object.assign(x, l); else b.planification.push(Object.assign({ id: uid(), defi: null, debut: null, fin: null, ordre: 0, consigne: null }, l)); }); sauver(b); return attendre(lignes); },
       async retirerPlanif(id) { const b = base(); const p = b.planification.find(x => x.id === id); mienne(b, p && p.classe_id); b.planification = b.planification.filter(x => x.id !== id); sauver(b); },
       async resultats(classe) { const b = base(); mienne(b, classe); return attendre(b.resultats.filter(r => r.classe_id === classe)); },
-      async classeParCode(c) { const b = base(); const cl = b.classes.find(x => x.code === String(c).trim().toUpperCase() && !x.archivee); if (!cl) return null; return attendre({ nom: cl.nom, niveau: cl.niveau, eleves: b.eleves.filter(e => e.classe_id === cl.id && e.actif).map(e => ({ id: e.id, prenom: e.prenom, avatar: e.avatar })).sort((a, c2) => a.prenom.localeCompare(c2.prenom, 'fr')) }); },
+      async classeParCode(c) { const b = base(); const cl = b.classes.find(x => x.code === String(c).trim().toUpperCase() && !x.archivee); if (!cl) return null; return attendre({ nom: cl.nom, niveau: cl.niveau, eleves: b.eleves.filter(e => e.classe_id === cl.id && e.actif).map(e => ({ id: e.id, prenom: e.prenom, avatar: e.avatar, emoji: e.emoji || null })).sort((a, c2) => a.prenom.localeCompare(c2.prenom, 'fr')) }); },
       async connexionEleve(c, id, images) {
         const b = base(); const cl = b.classes.find(x => x.code === String(c).trim().toUpperCase()); const e = cl && b.eleves.find(x => x.id === id && x.classe_id === cl.id);
         if (!e) throw erreur('INTROUVABLE'); if (e.bloque && e.bloque > Date.now()) throw erreur('BLOQUE');
         if (e.code_images !== images) { e.echecs = (e.echecs || 0) + 1; if (e.echecs >= 5) e.bloque = Date.now() + 300000; sauver(b); throw erreur('MAUVAIS_CODE'); }
         e.echecs = 0; e.bloque = 0; const j = uid(); b.jetons[j] = e.id; sauver(b); return j;
       },
-      async sessionEleve(j) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); return attendre({ eleve: { id: e.id, prenom: e.prenom, avatar: e.avatar }, classe: { nom: c.nom, niveau: c.niveau, parametres: c.parametres } }); },
+      async sessionEleve(j) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); return attendre({ eleve: { id: e.id, prenom: e.prenom, avatar: e.avatar, emoji: e.emoji || null, avatar_choisi: !!e.avatar_choisi, niveau: e.niveau || c.niveau, modes: modesEffectifs(b, e) }, classe: { nom: c.nom, niveau: c.niveau, parametres: c.parametres } }); },
       async defisEleve(j) {
         const b = base(); const e = eleveJeton(b, j); const auj = aujourdhui();
         return attendre(b.planification.filter(p => p.classe_id === e.classe_id && (!p.debut || p.debut <= auj)).sort((a, c) => a.ordre - c.ordre).map(p => {
@@ -139,6 +170,18 @@
         return attendre({ reussi: x.reussi, etoile: x.etoile, essais: x.essais });
       },
       async deconnexionEleve(j) { const b = base(); delete b.jetons[j]; sauver(b); },
+      async choisirEmoji(j, emo) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); if (e.avatar_choisi && (c.parametres || {}).emojiModifiable === false) throw erreur('EMOJI_VERROUILLE'); e.emoji = emo; e.avatar_choisi = true; sauver(b); return attendre({ emoji: emo }); },
+      async camarades(j) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); if (!(c.parametres || {}).collaboration) return []; return attendre(b.eleves.filter(x => x.classe_id === e.classe_id && x.actif && x.id !== e.id).map(x => ({ id: x.id, prenom: x.prenom, emoji: x.emoji, avatar: x.avatar }))); },
+      async mesProjets(j) { const b = base(); const e = eleveJeton(b, j); return attendre((b.projets || []).filter(p => p.membres.includes(e.id)).sort((a, c) => c.mis_a_jour.localeCompare(a.mis_a_jour)).map(p => ({ id: p.id, titre: p.titre, statut: p.statut, icone: p.icone, version: p.version, cree: p.cree, mis_a_jour: p.mis_a_jour, proprietaire: p.proprietaire === e.id, modifie_par: prenomDe(b, p.modifie_par), membres: p.membres.map(id => b.eleves.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, prenom: x.prenom, emoji: x.emoji, avatar: x.avatar })) }))); },
+      async projetOuvrir(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); return attendre({ id: p.id, titre: p.titre, statut: p.statut, contenu: p.contenu, version: p.version, modifie_par: prenomDe(b, p.modifie_par), mis_a_jour: p.mis_a_jour }); },
+      async projetVersion(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); return attendre({ version: p.version, modifie_par: prenomDe(b, p.modifie_par) }); },
+      async projetCreer(j, titre, contenu, apercu) { const b = base(); const e = eleveJeton(b, j); verifier(b, e, contenu); b.projets = b.projets || []; const n = new Date().toISOString(); const p = { id: uid(), classe_id: e.classe_id, proprietaire: e.id, titre: (titre || 'Mon projet').slice(0, 80), statut: 'en_cours', contenu, apercu, icone: contenu && contenu.modeActif, version: 1, modifie_par: e.id, cree: n, mis_a_jour: n, membres: [e.id] }; b.projets.push(p); sauver(b); return attendre({ id: p.id, version: 1 }); },
+      async projetEnregistrer(j, id, contenu, apercu, version, forcer) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); verifier(b, e, contenu); if (p.version !== version && !forcer) return attendre({ conflit: true, version: p.version, modifie_par: prenomDe(b, p.modifie_par) }); Object.assign(p, { contenu, apercu, icone: contenu && contenu.modeActif, version: p.version + 1, modifie_par: e.id, mis_a_jour: new Date().toISOString() }); sauver(b); return attendre({ version: p.version }); },
+      async projetModifier(j, id, titre, statut) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); if (titre) p.titre = titre.slice(0, 80); if (statut === 'en_cours' || statut === 'termine') p.statut = statut; p.mis_a_jour = new Date().toISOString(); sauver(b); return { ok: true }; },
+      async projetInviter(j, id, eleves) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); const c = b.classes.find(x => x.id === e.classe_id); if (!(c.parametres || {}).collaboration) throw erreur('COLLABORATION_FERMEE'); if (p.proprietaire !== e.id) throw erreur('PAS_PROPRIETAIRE'); let n = 0; eleves.forEach(x => { const y = b.eleves.find(z => z.id === x && z.classe_id === e.classe_id && z.actif); if (y && !p.membres.includes(y.id)) { p.membres.push(y.id); n++; } }); sauver(b); return { ajoutes: n }; },
+      async projetQuitter(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); if (p.proprietaire === e.id) b.projets = b.projets.filter(x => x.id !== id); else p.membres = p.membres.filter(x => x !== e.id); sauver(b); return { ok: true }; },
+      async projetsClasse(classe) { const b = base(); mienne(b, classe); return attendre((b.projets || []).filter(p => p.classe_id === classe).sort((a, c) => c.mis_a_jour.localeCompare(a.mis_a_jour)).map(p => Object.assign({}, p, { contenu: undefined }))); },
+      async supprimerProjet(id) { const b = base(); const p = (b.projets || []).find(x => x.id === id); mienne(b, p && p.classe_id); b.projets = b.projets.filter(x => x.id !== id); sauver(b); },
       reinitialiser() { ecrire(CLE, null); }
     };
   }
