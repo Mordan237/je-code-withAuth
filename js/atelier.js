@@ -32,7 +32,7 @@
     let liste = filtre === 'classe' ? visibles.filter(d => String(d.id).startsWith('c-')) : visibles;
     const sel = $('#filtreNotion'), notions = [...new Set(JC.Defis.tous().map(d => d.notion || 'Défi de la classe'))].sort((a, b) => a.localeCompare(b, 'fr'));
     if (sel.options.length !== notions.length + 1) { const v = sel.value; sel.innerHTML = '<option value="">Toutes</option>' + notions.map(n => '<option>' + JC.esc(n) + '</option>').join(''); sel.value = v; }
-    if (sel.value) liste = liste.filter(d => (d.notion || 'Défi de la classe') === sel.value);
+    if (sel.value && !document.body.classList.contains('mode-eleve')) liste = liste.filter(d => (d.notion || 'Défi de la classe') === sel.value);
     const tous = visibles, reussis = tous.filter(d => prog[d.id] && prog[d.id].reussi).length, etoiles = tous.filter(d => prog[d.id] && prog[d.id].etoile).length;
     $('#defisResume').textContent = (JC.Defis.externe ? 'Mes défis de la classe' : JC.Defis.proposes() ? 'Défis proposés par l\'enseignant' : 'Défis ' + (JC.reglages.get('niveau') === 'debutant' ? '4–7 ans' : '8–12 ans')) + ' : ' + reussis + ' réussi(s) sur ' + tous.length + ', ' + etoiles + ' étoile(s).';
     $('#selectionBarre').hidden = true; $('.badges-zone').hidden = false;

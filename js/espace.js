@@ -26,14 +26,14 @@
   /* =============================== ACCUEIL =============================== */
   let acc;
   function construireAccueil() {
-    acc = document.createElement('div'); acc.id = 'accueil'; acc.className = 'accueil'; acc.hidden = true;
+    acc = document.getElementById('accueil') || document.createElement('div'); acc.id = 'accueil'; acc.className = 'accueil';
     acc.setAttribute('role', 'dialog'); acc.setAttribute('aria-modal', 'true'); acc.setAttribute('aria-labelledby', 'accTitre');
     acc.innerHTML = `<div class="acc-boite">
       <div class="acc-tete"><img src="icons/icone.svg" alt="" width="56" height="56"><div><h1 id="accTitre">Je Code</h1><p>Programme ton robot en français</p></div></div>
       <div class="acc-corps"></div>
       <p class="acc-demo" hidden>Mode démo : aucun serveur n'est configuré. Les classes et les résultats restent sur cet ordinateur. <span class="petit">(Classe démo : code DEMO42 — Léa : 🐶🐱🦊 — enseignant : demo@jecode.local / demo1234)</span></p>
     </div>`;
-    document.body.appendChild(acc);
+    if (!acc.parentNode) document.body.appendChild(acc);
     acc.addEventListener('click', clicAccueil);
     acc.addEventListener('submit', soumettreAccueil);
   }

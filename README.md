@@ -60,6 +60,13 @@ Une case du simulateur correspond à **20 cm** sur le plancher, une valeur modif
 | **Présentation** | Le bouton *Présenter* passe en plein écran, avec un grand simulateur à côté du programme (tableau interactif). |
 | **4–7 ans** | Les blocs ont des pictogrammes. Les consignes, les flèches et les blocs sont lus à voix haute. Une option *Grands boutons* est offerte pour les écrans tactiles. |
 
+## 2 duodecies. Version 2.3
+
+- Démarrage : l'écran de connexion est présent dès le chargement, sous l'animation ; l'interface n'apparaît qu'après le choix du rôle.
+- Profil élève : la fenêtre Défis n'a plus de filtres (notion, défis de la classe) ; l'élève voit seulement ses défis planifiés.
+- Rétroaction : chaque bouton s'enfonce légèrement et une onde part du point cliqué (`js/interactions.js`) ; désactivé si l'appareil demande moins d'animations.
+- Fenêtres : un clic à côté (sur le fond sombre) ferme la fenêtre, comme la touche Échap.
+
 ## 2 undecies. Version 2.2
 
 - **Flèches** : virages en fractions de tour — ¼ de tour à gauche / à droite (90°), ½ tour à gauche / à droite (180°).

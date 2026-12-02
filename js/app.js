@@ -468,7 +468,7 @@
     if (p) ouvrirProgramme(p); else await nouveau('Mon premier programme');
     majBt(); JC.bus.emit('moteur', 'arret');
     /* Première visite : la visite guidée est lancée par JC.Espace après le choix du rôle. */
-    (window.JCIntro || Promise.resolve()).then(() => JC.Espace ? JC.Espace.demarrer() : null);
+    (window.JCIntro || Promise.resolve()).then(() => JC.Espace ? JC.Espace.demarrer().catch(e => { console.error('Accueil :', e); $('#accueil').hidden = true; }) : ($('#accueil').hidden = true));
 
     /* application installable (PWA) */
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

@@ -689,3 +689,18 @@ body.mode-eleve #btnConvertir,body.mode-eleve #menuConvertir{display:none!import
 .mp-emoji{display:flex;align-items:center;gap:14px;margin-bottom:6px}.mp-emoji .me-emoji{font-size:44px}
 .mp-section{border:1px solid var(--ligne);border-radius:12px;padding:10px 14px;margin:10px 0;display:grid;gap:6px}.mp-section legend{font-weight:600;padding:0 6px}
 .acc-col{display:grid;gap:6px;align-content:start}.acc-col .acc-carte{width:100%}
+
+/* Profil élève : la fenêtre Défis montre seulement ses défis (pas de filtres) */
+body.mode-eleve #dlgDefis .seg-clair,body.mode-eleve #dlgDefis .filtre-notion{display:none!important}
+/* Rétroaction des boutons : léger enfoncement + onde (js/interactions.js) */
+button,summary,[role=menuitem]{transition:transform .08s ease,filter .12s ease,background-color .15s ease,box-shadow .15s ease}
+button:not(:disabled):not(.led):not(.vx-bouton.ecoute):active,summary:active{transform:scale(.96);filter:brightness(.94)}
+.acc-carte:not(:disabled):active,.pj-carte button:active{transform:scale(.98)}
+.onde-calque{position:fixed;pointer-events:none;overflow:hidden;z-index:2000}
+.onde{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);animation:onde .5s ease-out forwards}
+.onde.sombre{background:rgba(23,113,63,.22)}
+@keyframes onde{to{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){button:active,summary:active{transform:none}}
+/* Fond des fenêtres : on peut cliquer à côté pour fermer */
+dialog::backdrop{cursor:pointer}
+dialog{cursor:auto}

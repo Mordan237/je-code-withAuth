@@ -17,6 +17,8 @@
 </head>
 <body>
 <!-- Animation d'ouverture : une fois par session, passable (clic, touche), désactivable dans les réglages. -->
+<!-- Écran de connexion : visible dès le chargement, sous l'animation, jusqu'au choix du rôle. -->
+<div id="accueil" class="accueil" role="dialog" aria-modal="true" aria-labelledby="accTitre"><div class="acc-boite"><div class="acc-tete"><img src="icons/icone.svg" alt="" width="56" height="56"><div><h1 id="accTitre">Je Code</h1><p>Programme ton robot en français</p></div></div><div class="acc-corps"><p class="acc-attente">Chargement…</p></div><p class="acc-demo" hidden></p></div></div>
 <div id="intro" aria-hidden="true">
   <div class="in-scene">
     <svg class="in-logo" viewBox="0 0 64 64">
@@ -212,7 +214,7 @@
   <h2>Défis</h2>
   <div class="dlg-barre">
     <div class="seg seg-clair" role="radiogroup" aria-label="Filtre"><button type="button" data-filtre="tous" aria-pressed="true">Mes défis</button><button type="button" data-filtre="classe" aria-pressed="false">De la classe</button></div>
-    <label class="champ-ligne">Notion <select id="filtreNotion"><option value="">Toutes</option></select></label>
+    <label class="champ-ligne filtre-notion">Notion <select id="filtreNotion"><option value="">Toutes</option></select></label>
     <details class="outils-enseignant"><summary>Outils de l'enseignant</summary><div class="dlg-barre">
       <button type="button" id="defiChoisir" class="go">Choisir les défis proposés…</button>
       <button type="button" id="defiLien">Lien pour les élèves…</button>
@@ -298,6 +300,7 @@
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/blocks_compressed.js"></script>
 <script src="vendor/blockly/msg/fr.js"></script>
+<script src="js/interactions.js"></script>
 <script src="js/outils.js"></script>
 <script src="js/ir.js"></script>
 <script src="vendor/qrcode/qrcode.js"></script>
