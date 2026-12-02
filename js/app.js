@@ -167,8 +167,12 @@
     $('#btEtat').textContent = B.libelle() + (B.message ? ' — ' + B.message : '');
     $('#btStatut').textContent = !p.bluetooth ? 'Ce robot n\'utilise pas le Bluetooth.' : c ? 'Connecté et prêt' : B.etat === 'erreur' ? 'Erreur' : 'Non connecté';
     $('#etapesBt').innerHTML = ETAPES.map(e => '<li class="' + (e === B.etat ? 'ici' : '') + '">' + B.libelle(e) + '</li>').join('') + (B.etat === 'erreur' || B.etat === 'deconnexion' ? '<li class="' + (B.etat === 'erreur' ? 'err' : 'ici') + '">' + B.libelle() + '</li>' : '');
-    $('#btConnecter').disabled = !p.bluetooth || ['recherche', 'connexion', 'detecte'].includes(B.etat);
+    const enCours = ['recherche', 'connexion', 'detecte'].includes(B.etat);
+    $('#btConnecter').disabled = !p.bluetooth || enCours;
     $('#btConnecter').textContent = c ? 'Connecter un autre robot' : 'Rechercher et connecter';
+    /* L'anneau dit « ça travaille » ; le libellé dit à quelle étape on en est. */
+    if (enCours) $('#btConnecter').prepend(anneau());
+    else $('#btConnecter').querySelectorAll('.jc-conf-rond').forEach(x => x.remove());
     $('#btDeconnecter').disabled = !c && B.etat !== 'deconnexion';
     $('#btSprk').hidden = p.transport !== 'serie'; if (p.transport === 'serie' && c) $('#btGuideSprk').open = false;
     $('#btAutreSprk').disabled = $('#btTousPorts').disabled = $('#btConnecter').disabled;
@@ -178,10 +182,22 @@
     if (JC.Batterie) JC.Batterie.afficher();
     if (carte()) { $('#txtBt').textContent = 'Carte programmable'; band.classList.remove('reel'); }
   }
+  /* Un anneau réutilisable, dessiné par le même CSS que le composant de confirmation. */
+  function anneau() {
+    const a = document.createElement('span'); a.className = 'jc-conf-rond'; a.setAttribute('aria-hidden', 'true'); return a;
+  }
   JC.bus.on('bt', ({ etat, message: m }) => {
     majBt();
-    if (etat === 'connecte') { JC.bus.emit('journal', { t: 'Robot réel connecté : ' + JC.Bluetooth.nomAppareil(), type: 'debut' }); }
-    if (etat === 'erreur') JC.bus.emit('journal', { t: m, type: 'erreur' });
+    if (etat === 'connecte') {
+      JC.bus.emit('journal', { t: 'Robot réel connecté : ' + JC.Bluetooth.nomAppareil(), type: 'debut' });
+      /* La liaison EST établie — l'état vient du connecteur, pas d'un minuteur.
+         On ne confirme que si la fenêtre est ouverte : sinon personne ne regarde. */
+      if ($('#dlgBt').open) JC.Confirme.reussite($('#btConnecter'), 'Connecté');
+    }
+    if (etat === 'erreur') {
+      JC.bus.emit('journal', { t: m, type: 'erreur' });
+      if ($('#dlgBt').open) JC.Confirme.echec($('#btConnecter'));
+    }
   });
   JC.bus.on('robot-perdu', () => { if (JC.Moteur.etat !== 'arret') { JC.Moteur.arreter(); JC.bus.emit('journal', { t: 'Connexion perdue : le programme est arrêté par sécurité.', type: 'erreur' }); } });
   async function dlgBt() {
@@ -246,7 +262,13 @@
   }
   async function sauver(silencieux) {
     if (!courant) return; collecter();
-    try { await JC.Stockage.ecrire(courant); localStorage.setItem('jecode.dernier', courant.id); $('#etatSauve').textContent = 'Enregistré'; JC.bus.emit('programme-sauve', courant); if (!silencieux) toast('Programme enregistré dans ce navigateur.'); }
+    try {
+      await JC.Stockage.ecrire(courant); localStorage.setItem('jecode.dernier', courant.id);
+      $('#etatSauve').textContent = 'Enregistré'; JC.bus.emit('programme-sauve', courant);
+      /* Seulement l'enregistrement demandé par la personne. L'enregistrement automatique
+         revient toutes les 1,2 s : un crochet à chaque fois serait du clignotement. */
+      if (!silencieux) JC.Confirme.reussite(JC.Confirme.visible('#etatSauve', '#btnMenuProg'));
+    }
     catch (e) { $('#etatSauve').textContent = 'Non enregistré'; message('Enregistrement impossible', '<p>' + JC.esc(e.message) + '</p><p>Utilise « Exporter » pour garder une copie.</p>'); }
   }
   function sauverBientot() { if (enChargement) return; $('#etatSauve').textContent = 'Modifications…'; clearTimeout(minuterie); minuterie = setTimeout(() => sauver(true), 1200); }

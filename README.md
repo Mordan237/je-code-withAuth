@@ -77,6 +77,47 @@ Aucune fonction retirée, aucun changement côté serveur : relancer `serveur/sc
 
 Gardé en réserve, à essayer avec des élèves avant de l'adopter : couleurs de tuiles adoucies, logo à plat, quadrillage de fond et animation de validation à la connexion.
 
+## 2 quindecies. Version 2.6 — confirmation d'action
+
+Un seul composant, `js/confirme.js`, pour toutes les opérations qui réussissent
+ou échouent. Trois états : l'anneau d'attente dans le bouton, le cercle vert
+avec le crochet qui se dessine, le cercle rouge avec la croix.
+
+    JC.Confirme.autour(bouton, { pendant, reussi, echoue, zone }, tache)
+    JC.Confirme.occupe(bouton, actif, libelle)
+    JC.Confirme.reussite(cible, texte) / .echec(cible, texte)
+    JC.Confirme.visible('#a', '#b')      → première cible réellement affichée
+
+Deux garanties tenues par le code :
+
+1. La réussite n'est jouée que si la tâche s'est terminée sans erreur. Jamais
+   « Connecté » tant que le connecteur n'a pas changé d'état, jamais
+   « Enregistré » tant que le serveur n'a pas répondu.
+2. L'animation ne retarde rien. `autour` rend la main dès que la tâche est
+   finie ; le cercle se dessine par-dessus pendant que l'application continue.
+   À la connexion, le crochet couvre le chargement de l'espace : il n'ajoute
+   aucune seconde d'attente aux 24 élèves de la classe.
+
+Branché sur : connexion enseignant (« Connecté »), nouveau mot de passe,
+connexion d'un robot réel (état `connecte` du connecteur, croix sur `erreur`),
+réglages de la classe, fiche d'un élève, enregistrement demandé d'un programme.
+
+Pas branché, volontairement : l'enregistrement automatique, qui revient toutes
+les 1,2 s — un crochet à chaque fois serait du clignotement, pas une
+confirmation. Le cercle est aussi omis quand la cible n'est pas affichée : une
+confirmation que personne ne voit n'est qu'un minuteur.
+
+Détails qui ont demandé une correction pendant la mise au point :
+- le cercle est posé dans le PARENT du bouton, pas dans le bouton : l'opacité
+  d'un bouton s'applique à ses enfants, un cercle à l'intérieur disparaîtrait
+  avec le libellé ;
+- le mot se place À CÔTÉ du cercle, dans la boîte du bouton ; sous le bouton il
+  était coupé par le bord du dialogue ;
+- quand le bouton est trop étroit (« Se connecter » fait 122 px), la
+  confirmation se pose sur la rangée de boutons entière ;
+- `zone` accepte une fonction, pour les écrans que l'enregistrement redessine
+  (onglet Réglages) : la cible est cherchée après la tâche, pas avant.
+
 ## 2 terdecies. Version 2.4 : micro:bit (MakeCode intégré) et Sphero SPRK
 
 - **Choisir le matériel** : la fenêtre du robot devient « Choisir le matériel », avec deux familles : *Robots* (programmés dans Je Code) et *Cartes programmables* (micro:bit ; Arduino à venir). Le matériel est rattaché au projet.

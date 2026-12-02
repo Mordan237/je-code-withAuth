@@ -90,11 +90,15 @@
     if (t && cible) { cible.setAttribute('aria-invalid', 'true'); cible.setAttribute('aria-describedby', z.id); cible.focus(); }
   };
   /* Bouton occupé : désactivé pendant l'envoi, pour qu'un double clic n'envoie pas deux fois. */
-  function occupe(form, actif, libelle) {
-    const b = form && form.querySelector('button.go'); if (!b) return;
-    if (actif) { b.dataset.libelle = b.dataset.libelle || b.textContent; b.disabled = true; b.setAttribute('aria-busy', 'true'); if (libelle) b.textContent = libelle; }
-    else { b.disabled = false; b.removeAttribute('aria-busy'); if (b.dataset.libelle) b.textContent = b.dataset.libelle; }
-  }
+  function occupe(form, actif, libelle) { JC.Confirme.occupe(form && form.querySelector('button.go'), actif, libelle); }
+  const boutonGo = form => form && form.querySelector('button.go');
+  /* L'anneau d'attente va DANS le bouton ; le crochet, lui, se pose sur la rangée
+     entière : « Se connecter » fait 122 px, le mot « Connecté » n'y tiendrait pas.
+     La rangée s'efface d'un bloc et le cercle prend sa place. */
+  const zoneGo = form => form && (form.querySelector('.acc-boutons') || form.querySelector('.dlg-barre') || form.querySelector('button.go'));
+  /* Cherchés au moment de s'en servir : l'onglet Réglages est redessiné à chaque chargement. */
+  const bGoReglages = () => esp.querySelector('.ee-reglages button.go');
+  const zoneReglages = () => esp.querySelector('.ee-reglages .dlg-barre') || bGoReglages();
   let tmp = {};
   async function clicAccueil(e) {
     const b = e.target.closest('button'); if (!b) return;
@@ -148,12 +152,18 @@
     }
     if (f === 'ens') {
       occupe(form, true, 'Connexion…');
-      try { await S().connexion($('#accCourriel').value.trim(), $('#accMdp').value); await apresConnexionEnseignant(); }
+      try {
+        await S().connexion($('#accCourriel').value.trim(), $('#accMdp').value);
+        /* La session EST ouverte : le crochet se dessine pendant que l'espace se charge,
+           il n'ajoute donc aucune attente. */
+        JC.Confirme.reussite(zoneGo(form), 'Connecté');
+        await apresConnexionEnseignant();
+      }
       catch (x) { occupe(form, false); errAcc(S().erreur(x).message, $('#accCourriel')); }
     }
     if (f === 'mdp') {
       occupe(form, true, 'Enregistrement…');
-      try { await S().changerMotDePasse($('#accMdp2').value); await apresConnexionEnseignant(); }
+      try { await S().changerMotDePasse($('#accMdp2').value); JC.Confirme.reussite(zoneGo(form), 'Enregistré'); await apresConnexionEnseignant(); }
       catch (x) { occupe(form, false); errAcc(S().erreur(x).message, $('#accMdp2')); }
     }
   }
@@ -647,7 +657,13 @@
       if (quelles === 'perso' && !modes.length) { d.querySelector('#feErr').textContent = 'Cochez au moins une méthode.'; return; }
       const champs = { prenom: d.querySelector('#feNom').value.trim().slice(0, 40) || e.prenom, niveau: d.querySelector('#feNiveau').value || null, modes: quelles === 'perso' ? modes : null };
       if (d.querySelector('#feEmoji').checked) Object.assign(champs, { avatar_choisi: false });
-      try { await S().majEleve(e.id, champs); d.close(); JC.app.toast('Profil de ' + champs.prenom + ' enregistré. Il s\'appliquera à sa prochaine connexion.'); await chargerClasse(); } catch (x) { d.querySelector('#feErr').textContent = S().erreur(x).message; }
+      try {
+        await JC.Confirme.autour(d.querySelector('#feOk'), { pendant: 'Enregistrement…', reussi: 'Enregistré', zone: d.querySelector('.dlg-pied') }, () => S().majEleve(e.id, champs));
+        /* Le dialogue se ferme après le crochet : fermer tout de suite l'effacerait. */
+        setTimeout(() => d.close(), 620);
+        JC.app.toast('Profil de ' + champs.prenom + ' enregistré. Il s\'appliquera à sa prochaine connexion.');
+        await chargerClasse();
+      } catch (x) { d.querySelector('#feErr').textContent = S().erreur(x).message; }
     };
   }
   /* ----- Projets de la classe ----- */
@@ -730,7 +746,14 @@
     if (f === 'reglages') {
       const onglets = [...esp.querySelectorAll('[name=erOnglet]:checked')].map(i => i.value); if (!onglets.length) return JC.app.toast('Gardez au moins une méthode.');
       const nom = $('#erNom').value.trim() || ens.classe.nom;
-      try { await S().majClasse(ens.classe.id, { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets, niveauAuto: $('#erAuto').checked, python: $('#erPython').checked, microbitLangages: $('#erMicrobit').value, emojiModifiable: $('#erEmoji').checked, collaboration: $('#erCollab').checked }) }); await chargerClasses(ens.classe.id); JC.app.toast('Réglages enregistrés.'); } catch (x) { JC.app.toast(S().erreur(x).message); }
+      const champs = { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets, niveauAuto: $('#erAuto').checked, python: $('#erPython').checked, microbitLangages: $('#erMicrobit').value, emojiModifiable: $('#erEmoji').checked, collaboration: $('#erCollab').checked }) };
+      try {
+        /* Le rechargement fait partie de l'enregistrement : le bouton reste occupé
+           jusqu'à ce que l'écran montre vraiment les réglages du serveur. La zone est
+           cherchée à la fin, car `chargerClasses` a remplacé l'ancien bouton. */
+        await JC.Confirme.autour(bGoReglages(), { pendant: 'Enregistrement…', reussi: 'Enregistré', zone: () => zoneReglages() },
+          async () => { await S().majClasse(ens.classe.id, champs); await chargerClasses(ens.classe.id); });
+      } catch (x) { JC.app.toast(S().erreur(x).message); }
     }
   }
 

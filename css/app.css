@@ -1090,3 +1090,36 @@ details.boutons-sim summary:active::before{filter:blur(1px)}
 .fl-tuile{transition:transform .18s var(--courbe-dep),box-shadow .15s var(--courbe)}
 .barre-progres span{transition:width .4s var(--courbe-dep)}
 .seg button[aria-pressed=true]{transition:background-color .18s var(--courbe-dep)}
+
+/* =====================================================================
+   v2.6 — Confirmation d'action (js/confirme.js)
+   Un seul composant pour la connexion d'un robot, la connexion à un compte
+   et tous les enregistrements. Le bouton ne bouge pas : le cercle se dessine
+   à sa place, puis le libellé apparaît.
+   ===================================================================== */
+.jc-conf{position:absolute;display:flex;align-items:center;justify-content:center;gap:9px;pointer-events:none;z-index:2}
+.jc-conf-ok{color:var(--vert)}
+.jc-conf-err{color:var(--rouge)}
+/* Le cercle n'apparaît jamais depuis l'échelle 0 : il arrive à 0,72 et finit à 1. */
+.jc-c-rond{transform-origin:50% 50%;animation:jcCRond .22s var(--courbe) both}
+.jc-c-trait{stroke-dasharray:40;stroke-dashoffset:40;animation:jcCTrait .26s var(--courbe) .15s forwards}
+.jc-conf svg{animation:jcCRebond .42s var(--courbe) .19s both}
+/* Le mot se pose À CÔTÉ du cercle, dans la boîte du bouton : sous le bouton,
+   il serait coupé par le bord du dialogue. */
+.jc-c-mot{font-size:var(--t-corps);font-weight:700;color:currentColor;white-space:nowrap;opacity:0;animation:jcCMot .2s var(--courbe) .42s forwards}
+@keyframes jcCRond{from{transform:scale(.72);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes jcCTrait{to{stroke-dashoffset:0}}
+@keyframes jcCRebond{0%{transform:scale(.96)}55%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes jcCMot{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:none}}
+/* Le bouton s'efface sous le cercle. L'attribut aria-busy l'emporterait sans le sélecteur précis. */
+.jc-sort,button.jc-sort[aria-busy=true]{opacity:0;transition:opacity .09s var(--courbe)}
+/* Occupé : un anneau discret dans le bouton, pas une grande fenêtre. */
+.jc-conf-rond{position:static;display:inline-block;width:14px;height:14px;margin-inline-end:7px;vertical-align:-2px;
+  border:2px solid currentColor;border-top-color:transparent;border-radius:50%;opacity:.8;animation:jcCTourne .7s linear infinite}
+@keyframes jcCTourne{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){
+  .jc-c-rond,.jc-c-trait,.jc-conf svg,.jc-c-mot{animation:none}
+  .jc-c-trait{stroke-dashoffset:0}.jc-c-mot{opacity:1}
+  .jc-conf-rond{animation-duration:1.4s}
+  .jc-sort,button.jc-sort[aria-busy=true]{transition:none}
+}
