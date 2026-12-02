@@ -216,8 +216,8 @@ create or replace function public.modes_effectifs(e public.eleves) returns text[
 language plpgsql stable security definer set search_path = public as $$
 declare
   c public.classes;
-  tous text[] := array['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande'];
-  jeunes text[] := array['blocs', 'fleches', 'trace', 'voix', 'telecommande'];
+  tous text[] := array['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande', 'microbit'];
+  jeunes text[] := array['blocs', 'fleches', 'trace', 'voix', 'telecommande', 'microbit'];
   base text[];
 begin
   select * into c from public.classes where id = e.classe_id;
@@ -285,7 +285,7 @@ begin
   select * into c from public.classes where id = el.classe_id;
   return jsonb_build_object('eleve', jsonb_build_object('id', el.id, 'prenom', el.prenom, 'avatar', el.avatar,
       'emoji', el.emoji, 'avatar_choisi', el.avatar_choisi,
-      'niveau', coalesce(el.niveau, c.niveau), 'modes', to_jsonb(public.modes_effectifs(el))),
+      'niveau', coalesce(el.niveau, c.niveau), 'modes', to_jsonb(public.modes_effectifs(el)), 'microbit', to_jsonb(public.langages_microbit(el))),
     'classe', jsonb_build_object('nom', c.nom, 'niveau', c.niveau, 'parametres', c.parametres));
 end $$;
 
@@ -459,12 +459,32 @@ begin
   return jsonb_build_object('version', pr.version, 'modifie_par', (select prenom from public.eleves where id = pr.modifie_par));
 end $$;
 
+-- v2.4 — Langages permis dans l'environnement micro:bit (MakeCode) :
+-- réglage de classe « microbitLangages » : 'auto' (4–7 ans : blocs ; 8–12 ans : blocs, JavaScript, Python),
+-- 'blocs' (blocs seulement) ou 'tous'. Python suit aussi le réglage « python » de la classe.
+create or replace function public.langages_microbit(e public.eleves) returns text[]
+language plpgsql stable security definer set search_path = public as $$
+declare c public.classes; r text; py boolean;
+begin
+  select * into c from public.classes where id = e.classe_id;
+  r := coalesce(c.parametres ->> 'microbitLangages', 'auto');
+  py := coalesce((c.parametres ->> 'python')::boolean, true);
+  if r = 'blocs' or (r = 'auto' and coalesce(e.niveau, c.niveau) = 'debutant') then return array['blocs']; end if;
+  if py then return array['blocs', 'javascript', 'python']; end if;
+  return array['blocs', 'javascript'];
+end $$;
+
 -- Vérifie que la méthode utilisée est permise à l'élève (les restrictions ne sont pas seulement visuelles).
 create or replace function public.verifier_contenu(el public.eleves, p_contenu jsonb) returns void
 language plpgsql stable security definer set search_path = public as $$
 begin
   if p_contenu is not null and p_contenu ? 'modeActif' and not ((p_contenu ->> 'modeActif') = any(public.modes_effectifs(el))) then
     raise exception 'METHODE_NON_PERMISE';
+  end if;
+  -- Projet micro:bit enregistré en Python alors que Python n'est pas permis à cet élève.
+  if p_contenu is not null and (p_contenu #>> '{modes,microbit,header,editor}') = 'pyprj'
+     and not ('python' = any(public.langages_microbit(el))) then
+    raise exception 'LANGAGE_NON_PERMIS';
   end if;
   if pg_column_size(p_contenu) > 400000 then raise exception 'PROJET_TROP_GROS'; end if;
 end $$;
@@ -539,7 +559,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-revoke all on function public.modes_effectifs(public.eleves), public.projet_du_membre(uuid, uuid), public.verifier_contenu(public.eleves, jsonb) from public, anon, authenticated;
+revoke all on function public.modes_effectifs(public.eleves), public.langages_microbit(public.eleves), public.projet_du_membre(uuid, uuid), public.verifier_contenu(public.eleves, jsonb) from public, anon, authenticated;
 revoke all on function public.choisir_emoji(uuid, text), public.camarades(uuid), public.mes_projets(uuid), public.projet_ouvrir(uuid, uuid),
   public.projet_version(uuid, uuid), public.projet_creer(uuid, text, jsonb, text), public.projet_enregistrer(uuid, uuid, jsonb, text, int, boolean),
   public.projet_modifier(uuid, uuid, text, text), public.projet_inviter(uuid, uuid, uuid[]), public.projet_quitter(uuid, uuid) from public;

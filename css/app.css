@@ -704,3 +704,389 @@ button:not(:disabled):not(.led):not(.vx-bouton.ecoute):active,summary:active{tra
 /* Fond des fenêtres : on peut cliquer à côté pour fermer */
 dialog::backdrop{cursor:pointer}
 dialog{cursor:auto}
+/* v2.4 — guide de jumelage SPRK */
+.guide-sprk{margin:10px 0;padding:10px 12px;border:1px solid var(--ligne,#d6dde3);border-radius:10px;background:var(--surface-2,#f6f8f7)}
+.guide-sprk summary{cursor:pointer;font-weight:700}
+.guide-sprk ol{margin:8px 0 8px 1.2em;padding:0;display:grid;gap:4px}
+
+/* ===== v2.4 — environnement micro:bit (MakeCode intégré) et choix du matériel ===== */
+body:not(.env-carte) .onglets [data-mode=microbit]{display:none}
+.env-carte .onglets [role=tab]:not([data-mode=microbit]),.env-carte .convertir{display:none}
+.env-carte .principal{grid-template-columns:minmax(0,1fr)}
+.env-carte .simu{display:none}
+.env-carte .pr-ico{border-radius:6px}
+.onglets [data-mode=microbit][aria-selected=true]{cursor:default}
+.mat-titre{font-size:15px;margin:16px 0 8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.mat-titre:first-of-type{margin-top:6px}
+.mat-titre small{font-weight:500;color:var(--doux);font-size:13px;letter-spacing:0}
+.carte-robot.carte-prog b::before{content:"";display:inline-block;width:14px;height:14px;margin-inline-end:7px;border-radius:3px;vertical-align:1px;
+  background:radial-gradient(circle,#fff 1.4px,transparent 1.6px) 0 0/4.6px 4.6px,#111827}
+
+.mb{height:100%;display:flex;flex-direction:column;min-height:0}
+.mb-barre{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--ligne);background:var(--surface)}
+.mb-titre{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.mb-marque{display:inline-grid;grid-template-columns:repeat(5,5px);gap:2px;padding:4px;border-radius:5px;background:#111827}
+.mb-marque i{width:5px;height:5px;border-radius:1px;background:#ef4444}
+.mb-marque i:nth-child(2n){background:#7f1d1d}
+.mb-puce{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--bleu-pale,#e8f5ec);color:var(--bleu)}
+.mb-puce.sim{background:light-dark(#f3e8ff,#2a1840);color:light-dark(#6b21a8,#d8b4fe)}
+.mb-espace{flex:1}
+.mb-scene{position:relative;flex:1;min-height:0;background:var(--surface2)}
+.mc-cadre{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.mb-etat{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:var(--surface2);z-index:1}
+.mb-etat[hidden]{display:none}
+.mb-etat-carte{max-width:440px;text-align:center;display:grid;gap:8px;justify-items:center;padding:22px;border-radius:14px;background:var(--surface);border:1px solid var(--ligne)}
+.mb-etat-carte p{margin:0;color:var(--doux)}
+.mb-roue{width:34px;height:34px;border-radius:50%;border:4px solid var(--ligne);border-top-color:var(--bleu);animation:mbTourne 0.9s linear infinite}
+@keyframes mbTourne{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mb-roue{animation-duration:3s}}
+.mb-galerie{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;margin:10px 0}
+.mb-modele{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:start;padding:14px;min-height:150px;border-radius:12px}
+.mb-modele b{font-size:16px}
+.mb-modele .mb-ico{font-size:26px;line-height:1}
+.mb-modele .desc{font-size:13px;font-weight:500;color:var(--doux)}
+.mb-modele .mb-comp{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.mb-modele .mb-comp i{font-style:normal;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--ligne);background:var(--surface2)}
+.mb-modele .mb-comp i.v2{border-color:#b45309;color:#b45309}
+.mb-modele.vide{border-style:dashed}
+.mb-etapes{display:grid;gap:6px;padding-inline-start:1.3em}
+@media (max-width:700px){.mb-barre .mb-puce.sim{display:none}}
+.me-boutons{display:flex;flex-wrap:wrap;gap:8px}
+.env-carte .bt-led{display:none}
+
+/* =====================================================================
+   v2.5 — passe de design : interface dégraissée, puis audit d'accessibilité
+   Direction
+   - Produit : un atelier en français où des élèves de 6 à 12 ans programment les robots
+     et la micro:bit de la classe, et où l'enseignant planifie et suit leur travail.
+   - Caractère : tactile, joyeux, exact.
+   - Monde : la table de robotique de la classe : tapis quadrillé au sol, cartes de
+     programmation de couleur, ruban adhésif, le vert de l'école.
+   - Moments : la piste du simulateur ; les tuiles de programme ; la grille d'images
+     du mot de passe (les emoji des élèves restent : ce sont leurs mots de passe).
+   ===================================================================== */
+:root{--courbe:cubic-bezier(.22,1,.36,1);--ombre-1:0 1px 2px rgba(15,20,30,.06);--ombre-2:0 8px 24px rgba(15,20,30,.08)}
+
+/* 1. Espacement : grille de 4 px, mêmes choses = mêmes tailles */
+.haut{padding:8px 16px;gap:12px}
+.onglets{padding:0 16px;gap:4px}
+.onglets [role=tab]{padding:12px 16px}
+.simu{padding:12px;gap:12px}
+.exec{gap:8px}
+.fl-palette{gap:8px}
+.fl-cadre{padding:16px;gap:12px}
+.fl-seq{gap:8px;padding:8px}
+.acc-boite{padding:32px;gap:20px;border-radius:20px}
+.acc-choix{gap:16px;align-items:stretch}
+.acc-col{grid-template-rows:1fr auto;gap:8px}
+.acc-carte{padding:24px 16px;gap:8px;border-radius:12px;min-height:176px;height:100%;align-content:center}
+.acc-cases{gap:12px}
+.acc-images{gap:12px}
+.pj-carte{padding:12px 16px;gap:16px}
+.menu-compte{padding:4px}
+.menu-compte button{min-height:40px;padding:8px 12px;gap:12px}
+
+/* 2. Couleur : surfaces neutres, un seul accent (le vert de l'école), plus de lavis radial */
+.acc-boite{box-shadow:0 24px 64px rgba(4,24,13,.35)}
+.btn-defis{background:var(--surface);color:var(--ink);border:1px solid var(--ligne)}
+.btn-defis:hover{background:var(--surface2)}
+.btn-defis svg{color:#c88a00}
+.carte-robot .etiq,.etiq{background:var(--surface2);color:var(--doux);border:1px solid var(--ligne)}
+.carte-robot .etiq.sim,.carte-robot .etiq.exp,.carte-robot .etiq.avenir{background:var(--surface2);color:var(--doux)}
+.carte-robot .etiq:not(.sim):not(.exp):not(.avenir){color:var(--bleu);border-color:light-dark(#bfe0cb,#24553a);background:var(--bleu-pale)}
+.etiq.jeune{background:light-dark(#fdeef5,#3a1626);color:light-dark(#9d174d,#f9a8d4);border-color:transparent}
+.pj-carte.actuel{border-color:var(--bleu);box-shadow:none;background:light-dark(#fbfdfb,#121a15)}
+.pj-actions .danger{background:transparent;color:var(--rouge);border-color:var(--ligne)}
+.pj-actions .danger:hover{background:light-dark(#fdeceb,#3a1414)}
+.pj-actions .go{background:var(--surface);color:var(--ink);border-color:var(--ligne)}
+.pj-carte.actuel .pj-actions .go,.pj-actions .go:hover{background:var(--vert);color:#fff;border-color:var(--vert)}
+
+/* 3. Icônes : un jeu au trait, couleur du texte */
+.ico-l{width:18px;height:18px;flex:none;color:var(--doux)}
+.menu-compte button .ico-l{color:var(--doux)}
+.menu-compte button:hover .ico-l{color:var(--ink)}
+.acc-ico.trait .ico-l{width:40px;height:40px;stroke-width:1.5;color:var(--bleu)}
+.compte-puce .ico-l{color:var(--bleu)}
+.pj-ico{display:grid;place-items:center;width:48px;height:48px;border-radius:10px;background:var(--surface2);color:var(--doux)}
+.pj-ico svg{width:22px;height:22px}
+.pj-etat{font-size:13px;color:var(--doux)}
+.pj-carte.actuel .pj-etat{color:var(--bleu)}
+
+/* 5. Type : Lexend gardée (marque, lisibilité des jeunes lecteurs), poids 400 à 600 */
+body{letter-spacing:0}
+h1,h2,h3,h4{letter-spacing:0;text-wrap:balance}
+.logo b{font-weight:600;letter-spacing:-.01em}
+.acc-tete h1{font-weight:600;letter-spacing:-.01em}
+.acc-carte b{font-weight:600;font-size:18px}
+.acc-code{font-weight:600!important}
+.stop-urgence{font-weight:600}
+.fl-rep,.fl-vide{font-weight:500}
+.fl-outils .fl-titre,.fl-tuile .fl-n,.journal .debut,.journal .fin,.journal .erreur,.cd-statut,.carte-robot .etiq,.etiq{font-weight:600}
+.journal .alerte{font-weight:500}
+.fl-p{font-weight:500}
+.fl-rep b,.fl-val,.fl-n,.st-batt small,.journal{font-variant-numeric:tabular-nums}
+
+/* 6. Mise en page : le journal vide se présente */
+.journal:empty{display:flex;align-items:center;padding:8px 12px}
+.journal:empty::before{content:"Le journal du robot s’affiche ici pendant l’exécution.";color:var(--doux);font-size:13px}
+
+/* 7. Détails : rayons emboîtés, pas tout en pilule, états calmes */
+.stop-urgence{border-radius:10px!important}
+.boutons-sim button{border-radius:8px}
+.puce,.pj-statut,.etiq,.carte-robot .etiq{border-radius:6px}
+.fl-cadre{border-radius:16px}
+.fl-p,.fl-tuile{border-radius:12px}
+.carte-defi{border-radius:14px}
+.cd-pied button{border-radius:8px}
+.compte-puce{border-radius:10px}
+.acc-case{border:1px solid var(--ligne);border-radius:12px;background:var(--surface2);position:relative}
+.acc-case:empty::after{content:attr(data-n);color:var(--doux);font-size:14px;font-variant-numeric:tabular-nums}
+.acc-case.plein{border-color:var(--bleu);background:var(--bleu-pale)}
+.acc-img{border-radius:12px;background:var(--surface);border:1px solid var(--ligne);box-shadow:var(--ombre-1)}
+.acc-img:hover{border-color:var(--bleu);background:var(--bleu-pale)}
+.acc-emo{border-radius:12px}
+.menu{border-radius:12px;box-shadow:var(--ombre-2)}
+.dlg{box-shadow:0 24px 64px rgba(15,20,30,.18)}
+
+/* 9. Mouvement : une seule courbe, propriétés nommées */
+button{transition:background-color .15s var(--courbe),border-color .15s var(--courbe),color .15s var(--courbe),transform .12s var(--courbe)}
+.fl-p:hover{filter:none;transform:translateY(-1px)}
+.fl-p{transition:transform .12s var(--courbe)}
+@media (prefers-reduced-motion:reduce){.fl-p:hover{transform:none}}
+/* v2.5 — corrections après le premier rendu */
+.acc-corps{display:grid;gap:16px}
+.acc-cases{margin-block:4px}
+.menu-compte button{border-color:transparent;background:transparent;border-radius:8px}
+.menu-compte button:hover,.menu-compte button:focus-visible{background:var(--surface2)}
+#dlgMonEspace [data-p=sortir]{background:var(--surface);color:var(--rouge);border-color:var(--ligne)}
+#dlgMonEspace [data-p=sortir]:hover{background:light-dark(#fdeceb,#3a1414)}
+.boutons-sim button{min-height:36px}
+
+.btn-defis svg{color:#a87200}
+
+/* =====================================================================
+   v2.5 — lois de design (proximité, Von Restorff, Zeigarnik, divulgation progressive,
+   charge cognitive…), appliquées là où elles servent une classe de 6 à 12 ans
+   ===================================================================== */
+/* Région commune + proximité + connexité uniforme : deux blocs clairs dans le panneau de droite */
+.simu{gap:12px}
+.sim-groupe{display:flex;flex-direction:column;gap:12px;padding:12px;border:1px solid var(--ligne);border-radius:16px;background:var(--surface)}
+.sim-commandes{flex:none}
+.sim-commandes .bandeau-mode{padding:0 4px}
+.sim-piste{flex:1;min-height:0}
+.sim-piste .toile-sim{flex:1;min-height:150px}
+.sim-piste .consigne{margin:0}
+/* Divulgation progressive : les capteurs simulés s'ouvrent à la demande */
+details.boutons-sim{display:block}
+details.boutons-sim[hidden]{display:none}
+details.boutons-sim summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--doux);padding:4px 0;list-style-position:inside}
+details.boutons-sim[open] summary{margin-bottom:8px}
+details.boutons-sim button{margin:0 4px 4px 0}
+/* Charge cognitive (4–7 ans) : moins de commandes à la fois */
+.debutant #btnPas,.debutant #btnEditer{display:none}
+.debutant #btnArret{grid-column:span 5}
+/* Effet Von Restorff : une seule action verte par écran de défis (le prochain défi) */
+.carte-defi .cd-pied .go{background:var(--surface);color:var(--ink);border-color:var(--ligne)}
+.carte-defi.prochain{border:2px solid var(--bleu);background:light-dark(#fbfdfb,#121a15)}
+.carte-defi.prochain .cd-pied .go{background:var(--vert);color:#fff;border-color:var(--vert)}
+.cd-prochain{align-self:flex-start;font-size:12px;font-weight:600;color:var(--bleu)}
+/* Gradient d'objectif : la barre se lit mieux */
+.barre-progres{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}
+.barre-progres span{display:block;height:100%;border-radius:4px;background:var(--vert);transition:width .4s var(--courbe)}
+@media (prefers-reduced-motion:reduce){.barre-progres span{transition:none}}
+details.boutons-sim{background:none;border:0;padding:0}
+
+/* =====================================================================
+   v2.5 — refonte : barre du haut dégraissée et panneau de droite sans cadres.
+   ===================================================================== */
+/* Barre du haut : logo, robot, programme, puis un seul bouton « … » */
+.menu-plus{position:relative}
+#menuPlus{min-width:248px;padding:4px;right:0;left:auto}
+#menuPlus [role=menuitem]{display:block;width:100%;text-align:start;min-height:40px;padding:8px 12px;border:0;background:transparent;border-radius:8px;font-weight:500}
+#menuPlus [role=menuitem]:hover,#menuPlus [role=menuitem]:focus-visible{background:var(--surface2)}
+.mp-niveau{display:grid;gap:6px;padding:8px 12px 10px;border-bottom:1px solid var(--ligne);margin-bottom:4px}
+.mp-titre{font-size:12.5px;font-weight:500;color:var(--doux)}
+.mp-niveau .seg{width:100%}
+.mp-niveau .seg button{flex:1}
+body.mode-eleve .mp-niveau{display:none}
+/* La cloche ne prend plus de place quand il n'y a rien à lire */
+#btnAlertes[hidden]{display:none}
+
+/* Panneau de droite : l'espace sépare, les cadres disparaissent (loi de proximité seule) */
+.sim-groupe{padding:0;border:0;background:transparent;border-radius:0}
+.sim-commandes{gap:10px}
+.sim-piste{gap:10px;padding-top:4px;border-top:1px solid var(--ligne)}
+.sim-piste .toile-sim{border:1px solid var(--ligne)}
+.simu{gap:14px}
+
+#menuPlus .mp-niveau .seg{display:flex;margin:0;box-sizing:border-box}
+#menuPlus .mp-niveau .seg button{min-height:34px;padding:4px 10px;white-space:nowrap}
+#menuPlus{gap:0}
+
+/* =====================================================================
+   v2.5 — système de type, d'espacement et de cibles
+   Mesuré au navigateur : 10 tailles, 5 graisses et des espacements hors grille.
+   Ici : 6 tailles, 3 graisses (400/500/600), rien sous 12,5 px, tout sur 4 px.
+   ===================================================================== */
+:root{
+  --t-meta:12.5px;   /* méta, compteurs, unités */
+  --t-petit:13px;    /* texte secondaire */
+  --t-corps:15px;    /* corps, onglets, boutons */
+  --t-titre:18px;    /* titre de carte, nom du robot */
+  --t-page:21px;     /* logo, titre de section */
+  --t-grand:24px;    /* titre de dialogue */
+}
+/* Graisses : la barre du haut, les panneaux et les tuiles s'en tiennent à 400–600 */
+#nomRobot,.fl-angle,.fl-rep b,.fl-val,.fl-n,.fl-titre,.bandeau-mode,.boutons-sim,
+.etat-sauve,.badge,.etiq,.etapes-bt li,.st-txt span,.logo small,.cd-statut,.journal .debut,
+.journal .fin,.journal .erreur,.journal .alerte,.journal .var,.journal .info{font-weight:600}
+.journal .alerte,.journal .info,.etat-sauve,.logo small,.st-txt span{font-weight:500}
+#nomRobot{font-size:var(--t-titre);letter-spacing:-.01em}
+/* Tailles : plus rien sous 12,5 px */
+.logo small,.puce-robot small,.etat-sauve,.st-txt span,.bandeau-mode,.boutons-sim,
+.badge,.carte-robot .etiq,.etiq,.etapes-bt li,.fl-angle,.fl-n,.tc-ecran b{font-size:var(--t-meta)}
+.fl-angle{font-weight:500;opacity:.92}
+.petit,.consigne,.fl-compte,.fl-aide,.carte-robot small,.carte-robot span.desc,.pj-etat,.mp-titre{font-size:var(--t-petit)}
+.dlg h2{font-size:var(--t-grand)}
+/* Espacement : la barre du haut repasse sur la grille de 4 */
+.haut{gap:12px}
+.fichier{gap:8px}
+.station{padding:4px 12px 4px 4px;gap:8px}
+.nom-prog{padding-inline:12px}
+.ico{padding:4px;width:40px;height:40px}
+.compte-puce{padding:4px 12px 4px 8px}
+.lien-evitement{padding:8px 16px}
+/* Cibles : rien sous 40 px de haut dans les commandes */
+details.boutons-sim summary{min-height:40px;display:flex;align-items:center;gap:8px}
+details.boutons-sim button{min-height:36px}
+/* Rayons : le 3 px devient 4 px (plancher du barème) */
+.fl-curseur,.bat{border-radius:4px}
+.carte-robot.carte-prog b::before{border-radius:4px}
+/* Mouvement : une seule courbe partout */
+button,summary,[role=menuitem]{transition:transform .08s var(--courbe),background-color .15s var(--courbe),border-color .15s var(--courbe),color .15s var(--courbe),box-shadow .15s var(--courbe)}
+#intro{transition:opacity .35s var(--courbe),transform .35s var(--courbe)}
+/* Barre du haut et commandes : sur la grille de 4, à la taille du corps */
+.haut button{min-height:40px;padding:8px 12px;font-size:var(--t-corps)}
+.exec button{padding:8px 8px;font-size:var(--t-corps);min-height:40px}
+#btnExec{font-size:var(--t-titre)}
+.stop-urgence{font-size:var(--t-corps);padding-inline:16px!important;min-width:80px}
+.compte-puce{padding:4px 12px 4px 8px;gap:8px}
+.consigne{font-size:var(--t-petit);font-weight:500}
+.fl-entete>b,.carte-robot b,.carte-defi b{font-size:var(--t-page)}
+.capteurs-reels b{font-size:var(--t-titre)}
+.capteurs-reels div{gap:16px}
+.alerte p,.aide-corps table,.tr-liste li{font-size:var(--t-petit)}
+.tr-liste li{font-weight:500}
+ul.tx-err li{padding:4px 12px;border-radius:8px;font-weight:500}
+.badge-n{font-size:var(--t-meta);border:2px solid var(--surface);background:var(--rouge);color:#fff}
+.al-fermer{font-size:var(--t-titre)!important}
+/* Derniers écarts à la grille de 4 */
+.haut .station{padding:4px 12px 4px 4px;gap:8px}
+.btn-defis{padding:8px 12px;gap:8px}
+.fl{padding:16px}
+.onglets{gap:4px}
+button,summary{padding:8px 12px}
+.ico,.al-fermer,.ico-p{padding:4px}
+.fl-entete{gap:12px}
+.dlg-barre,.dlg-pied,.acc-boutons,.exec{gap:8px}
+.simu{gap:16px}.sim-groupe{gap:12px}.env,.fl-outils{gap:8px}
+.haut>.station{padding-inline-start:4px}
+/* Le dépliant garde son chevron (affordance) */
+details.boutons-sim summary{list-style:none}
+details.boutons-sim summary::-webkit-details-marker{display:none}
+details.boutons-sim summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s var(--courbe);flex:none;margin-inline-end:2px}
+details.boutons-sim[open] summary::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){details.boutons-sim summary::before{transition:none}}
+
+/* En-tête sur téléphone : une rangée d'identité, une rangée de programme */
+@media (max-width:980px){
+  .haut{row-gap:8px;column-gap:8px}
+  .haut .logo{order:0}
+  .haut #btnBt{order:1;flex:1 1 auto;min-width:0}
+  .haut #btnBt .st-txt{min-width:0}
+  .haut #btnCompte{order:2}
+  .haut .stop-urgence{order:3;margin-left:0}
+  .haut .fichier{order:4;gap:8px}
+}
+@media (max-width:600px){
+  .haut .logo h1{display:none}
+  .haut #btnCompte .cp-txt{display:none}
+  .haut .fichier{flex-basis:100%;justify-content:flex-start;flex-wrap:nowrap}
+  .haut .fichier .nom-prog{flex:1 1 auto}
+  .haut .etat-sauve{display:none}
+}
+@media (max-width:600px){
+  .haut #btnMenuProg{font-size:0;gap:0;padding:4px;width:40px;justify-content:center}
+  .haut #btnMenuProg svg{width:20px;height:20px}
+  .haut .menu-prog,.haut .menu-plus{flex:none}
+}
+
+/* =====================================================================
+   v2.5 — soin des détails : états d'erreur, cibles élargies, mouvement discipliné
+   ===================================================================== */
+/* Zones cliquables agrandies : l'icône reste petite, la cible fait 44 px */
+.ico,.ico-p,.al-fermer,.acc-lien{position:relative}
+.ico::after,.ico-p::after,.al-fermer::after,.acc-lien::after{content:"";position:absolute;inset:50% 50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+
+/* Pas de survol sur un écran tactile : l'état collant après un toucher disparaît */
+@media (hover:none){
+  button:hover,summary:hover,.carte-robot:hover,.acc-carte:hover,.acc-img:hover,.menu-compte button:hover{background:inherit;border-color:inherit}
+  .acc-img:hover{background:var(--surface);border-color:var(--ligne)}
+}
+
+/* Survol du parent, mouvement de l'enfant */
+@media (hover:hover){
+  .acc-carte{transition:border-color .15s var(--courbe),background-color .15s var(--courbe)}
+  .acc-carte .acc-ico{transition:transform .18s var(--courbe)}
+  .acc-carte:hover .acc-ico{transform:translateY(-2px)}
+}
+
+/* Menus : ils s'ouvrent depuis leur bouton (popovers « conscients de leur origine ») */
+.menu{transform-origin:top left;animation:jcMenu .16s var(--courbe) both}
+#menuPlus{transform-origin:top right}
+#menuCompte{transform-origin:top right}
+@keyframes jcMenu{from{opacity:0;transform:scale(.97) translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.menu{animation:none}}
+
+/* Dialogues : l'objet monte, l'échelle et l'ombre bougent ensemble */
+dialog[open]{animation:jcDlg .2s var(--courbe) both}
+@keyframes jcDlg{from{opacity:0;transform:scale(.98) translateY(6px);box-shadow:0 4px 12px rgba(15,20,30,.10)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+
+/* Pression : 0,97 partout, une seule valeur */
+button:not(:disabled):not(.led):not(.vx-bouton.ecoute):active,summary:active{transform:scale(.97);filter:none}
+.acc-carte:not(:disabled):active,.pj-carte button:active,.acc-img:active{transform:scale(.97)}
+
+/* Interface fréquente : les onglets ne s'animent pas, seul le trait glisse */
+.onglets [role=tab]{transition:color .12s var(--courbe)}
+
+/* Marge de défilement : un élément atteint au clavier ne colle pas au bord */
+.dlg form,.journal,.acc-noms,.acc-emojis,.pj-liste,.cartes-defis{scroll-padding:16px}
+.carte-defi,.pj-carte,.acc-nom,.acc-emo,.journal li{scroll-margin:16px}
+
+/* États d'erreur : un champ fautif se voit, se lit et s'annonce */
+.acc-form input[aria-invalid=true],.ee-nouvelle input[aria-invalid=true],.ee-ajout textarea[aria-invalid=true]{
+  border-color:var(--rouge);box-shadow:0 0 0 3px light-dark(#fdeceb,#3a1414)}
+.acc-err:not(:empty){display:flex;align-items:flex-start;gap:8px;color:var(--rouge);font-size:var(--t-petit);font-weight:500}
+.acc-err:not(:empty)::before{content:"!";flex:none;width:18px;height:18px;border-radius:50%;background:var(--rouge);color:#fff;font-weight:600;display:grid;place-items:center;font-size:12px;line-height:1}
+
+/* Bouton occupé : désactivé pendant l'envoi, avec un libellé qui le dit */
+button[aria-busy=true]{opacity:.7;cursor:progress}
+
+/* Rapport d'image fixé : l'icône ne saute pas avant son chargement */
+.logo-img,.acc-tete img{aspect-ratio:1;object-fit:contain}
+
+/* Fondu flou entre deux icônes (chevron du dépliant) */
+details.boutons-sim summary::before{transition:transform .16s var(--courbe),filter .16s var(--courbe)}
+details.boutons-sim summary:active::before{filter:blur(1px)}
+/* Message passager : il n'entre qu'une fois ; un texte qui change ne rejoue pas l'entrée */
+#toast{animation:jcToast .2s var(--courbe) both}
+#toast.sans-entree{animation:none}
+@keyframes jcToast{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){#toast{animation:none}}
+/* Éléments qui se DÉPLACENT (ils ne font ni entrer ni sortir) : courbe symétrique */
+:root{--courbe-dep:cubic-bezier(.4,0,.2,1)}
+.onglets [role=tab]{transition:color .12s var(--courbe),box-shadow .18s var(--courbe-dep)}
+.fl-tuile{transition:transform .18s var(--courbe-dep),box-shadow .15s var(--courbe)}
+.barre-progres span{transition:width .4s var(--courbe-dep)}
+.seg button[aria-pressed=true]{transition:background-color .18s var(--courbe-dep)}

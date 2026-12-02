@@ -4,12 +4,26 @@
   'use strict';
   const $ = JC.$, $$ = JC.$$;
   if (JC.MEDIA_BLOCKLY === undefined) JC.MEDIA_BLOCKLY = 'vendor/blockly/media/';
-  const MODES = { blocs: JC.ModeBlocs, fleches: JC.ModeFleches, trace: JC.ModeTrace, texte: JC.ModeTexte, voix: JC.ModeVoix, telecommande: JC.ModeTelecommande };
-  const NOMS_MODES = { blocs: 'Blocs', fleches: 'Flèches', trace: 'Tracé', texte: 'Texte', voix: 'Voix', telecommande: 'Télécommande' };
+  const MODES = { blocs: JC.ModeBlocs, fleches: JC.ModeFleches, trace: JC.ModeTrace, texte: JC.ModeTexte, voix: JC.ModeVoix, telecommande: JC.ModeTelecommande, microbit: JC.ModeMicrobit };
+  const NOMS_MODES = { blocs: 'Blocs', fleches: 'Flèches', trace: 'Tracé', texte: 'Texte', voix: 'Voix', telecommande: 'Télécommande', microbit: 'micro:bit' };
   let courant = null, modeActif = 'blocs', profilId = 'dash', minuterie = null, edition = false, outil = 'mur', vueSim = null, enChargement = false;
 
   /* ---------- Outils d'interface ---------- */
-  function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.m); toast.m = setTimeout(() => { el.hidden = true; }, 2800); }
+  /* Message passager : il se met en pause au survol et au focus, pour laisser le temps de lire.
+     S'il est déjà à l'écran, on change seulement le texte : pas de nouvelle entrée. */
+  function toast(t) {
+    const el = $('#toast'); const deja = !el.hidden;
+    el.textContent = t; el.hidden = false; el.classList.toggle('sans-entree', deja);
+    toast.reste = 2800; toast.debut = performance.now();
+    clearTimeout(toast.m); toast.m = setTimeout(() => { el.hidden = true; }, toast.reste);
+    if (!toast.branche) {
+      toast.branche = true;
+      const pause = () => { clearTimeout(toast.m); toast.reste = Math.max(600, toast.reste - (performance.now() - toast.debut)); };
+      const reprendre = () => { toast.debut = performance.now(); clearTimeout(toast.m); toast.m = setTimeout(() => { el.hidden = true; }, toast.reste); };
+      el.addEventListener('pointerenter', pause); el.addEventListener('pointerleave', reprendre);
+      el.addEventListener('focusin', pause); el.addEventListener('focusout', reprendre);
+    }
+  }
   function message(titre, corpsHTML, boutons) {
     const d = $('#dlgMessage'); $('#msgTitre').textContent = titre; $('#msgCorps').innerHTML = corpsHTML;
     const pied = $('#msgPied'); pied.innerHTML = '';
@@ -36,13 +50,19 @@
   /* Profil élève : méthodes et niveau imposés par l'enseignant (JC.app.restreindre). */
   let restrictions = null;
   const permis = id => !restrictions || restrictions.modes.includes(id);
+  /* Environnement imposé par le matériel : une carte (micro:bit) a son propre éditeur ; un robot, les méthodes de Je Code. */
+  const carte = () => JC.estCarte && JC.estCarte(profilId);
+  const modesRobot = () => Object.keys(MODES).filter(m => m !== 'microbit' && permis(m));
   function afficherMode(id) {
     if (!permis(id)) id = restrictions.modes.includes(modeActif) ? modeActif : restrictions.modes[0];
+    if (!carte() && !modesRobot().length && permis('microbit')) choisirRobot('microbit', true);
+    if (carte()) id = JC.Robots[profilId].environnement;
+    else if (id === 'microbit') id = modesRobot().includes(modeActif) ? modeActif : (modesRobot()[0] || 'blocs');
     if (MODES[modeActif] && MODES[modeActif].quitter && id !== modeActif) MODES[modeActif].quitter();
     modeActif = id;
     $$('.onglets [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === id));
     $$('.mode-zone').forEach(z => { z.hidden = z.dataset.zone !== id; });
-    const m = MODES[id]; m.redimensionner && setTimeout(() => m.redimensionner(), 0);
+    const m = MODES[id]; m.redimensionner && setTimeout(() => m.redimensionner(), 0); m.afficher && m.afficher();
     $('#btnExec').disabled = $('#btnPas').disabled = id === 'telecommande';
     $('#btnConvertir').disabled = id === 'telecommande';
     if (courant) courant.modeActif = id;
@@ -85,7 +105,7 @@
     if (JC.Moteur.etat !== 'arret') { if (pasAPas) JC.Moteur.pasSuivant(); else JC.Moteur.reprendre(); return; }
     const r = MODES[modeActif].versIR();
     if (!r.prog) { message('Le programme ne peut pas démarrer', '<p>' + JC.esc(r.erreur) + '</p>'); return; }
-    if (JC.IR.estVide(r.prog)) { toast('Ton programme est vide : ajoute des instructions !'); return; }
+    if (JC.IR.estVide(r.prog)) { toast('Ton programme est vide : ajoute des instructions.'); return; }
     (r.avis || []).forEach(a => JC.bus.emit('journal', { t: a, type: 'alerte' }));
     $('#resultat').hidden = true; JC.Sim.reinit(); JC.Sim.fantome = null; $('#vars').hidden = true;
     await JC.Moteur.executer(r.prog, { profil: JC.app.profil(), pasAPas, surNoeud: src => MODES[modeActif].surligner(src) });
@@ -110,22 +130,31 @@
   /* ---------- Robots et Bluetooth ---------- */
   function choisirRobot(id, silencieux) {
     const p = JC.Robots[id]; if (!p || p.statut === 'avenir') return;
+    if (p.famille === 'carte' && !permis(p.environnement)) { if (!silencieux) toast('Ton enseignant n\'a pas ouvert la ' + p.nom + ' pour toi.'); return; }
+    const etaitCarte = carte();
     if (JC.Bluetooth.connecte() && JC.Bluetooth.profil && JC.Bluetooth.profil.id !== id) JC.Bluetooth.deconnecter();
     profilId = id; if (courant) courant.robot = id;
     $('#nomRobot').textContent = p.nom; JC.Sim.apparence = p.apparence;
-    $('.pr-ico').style.background = { dash: '#3b8cf2', dot: '#1d6fe0', sprkplus: '#38bdf8', sprk: '#38bdf8' }[id] || '#7c3aed';
+    $('.pr-ico').style.background = { dash: '#3b8cf2', dot: '#1d6fe0', sprkplus: '#38bdf8', sprk: '#38bdf8', microbit: '#1f2937' }[id] || '#7c3aed';
     JC.ModeBlocs.adapter(JC.reglages.get('niveau'), p); JC.ModeTelecommande.adapter();
     const cs = p.capacites.capteurs || [];
     $('#boutonsSim').hidden = !['bouton', 'bruit', 'souleve'].some(x => cs.includes(x));
     $$('#boutonsSim [data-b]').forEach(b => { b.hidden = !cs.includes('bouton'); });
     $$('#boutonsSim [data-sim]').forEach(b => { b.hidden = !cs.includes(b.dataset.sim); });
-    majBt(); if (!silencieux) { toast('Robot choisi : ' + p.nom); sauverBientot(); }
+    document.body.classList.toggle('env-carte', p.famille === 'carte');
+    majBt();
+    /* Changer de famille de matériel change l'environnement (sauf à l'ouverture d'un programme, qui l'affiche lui-même). */
+    if (!silencieux && (p.famille === 'carte' || etaitCarte)) afficherMode(p.famille === 'carte' ? p.environnement : (courant && courant.modeActif !== 'microbit' ? courant.modeActif : 'blocs'));
+    if (!silencieux) { toast((p.famille === 'carte' ? 'Carte choisie : ' : 'Robot choisi : ') + p.nom); sauverBientot(); }
   }
   function dlgRobots() {
-    $('#cartesRobots').innerHTML = JC.ORDRE_ROBOTS.map(id => {
-      const p = JC.Robots[id], et = p.statut === 'disponible' ? '<span class="etiq">Bluetooth</span>' : p.statut === 'simulation' ? '<span class="etiq sim">Simulation</span>' : p.statut === 'experimental' ? '<span class="etiq exp">Expérimental — à tester</span>' : '<span class="etiq avenir">À venir</span>';
-      return '<button type="button" class="carte-robot" data-robot="' + id + '" aria-pressed="' + (id === profilId) + '"' + (p.statut === 'avenir' ? ' disabled' : '') + '>' + et + '<b>' + JC.esc(p.nom) + '</b><small>' + JC.esc(p.fabricant) + '</small><span class="desc">' + JC.esc(p.description) + '</span></button>';
-    }).join('');
+    const carteHTML = id => {
+      const p = JC.Robots[id], ferme = p.famille === 'carte' && p.statut !== 'avenir' && !permis(p.environnement);
+      const et = ferme ? '<span class="etiq avenir">Non ouvert par l\'enseignant</span>' : p.famille === 'carte' && p.statut === 'disponible' ? '<span class="etiq">MakeCode + USB</span>' : p.statut === 'disponible' ? '<span class="etiq">Bluetooth</span>' : p.statut === 'simulation' ? '<span class="etiq sim">Simulation</span>' : p.statut === 'experimental' ? '<span class="etiq exp">Expérimental — à tester</span>' : '<span class="etiq avenir">À venir</span>';
+      return '<button type="button" class="carte-robot' + (p.famille === 'carte' ? ' carte-prog' : '') + '" data-robot="' + id + '" aria-pressed="' + (id === profilId) + '"' + (p.statut === 'avenir' || ferme ? ' disabled' : '') + '>' + et + '<b>' + JC.esc(p.nom) + '</b><small>' + JC.esc(p.fabricant) + '</small><span class="desc">' + JC.esc(p.description) + '</span></button>';
+    };
+    $('#cartesRobots').innerHTML = JC.ORDRE_ROBOTS.map(carteHTML).join('');
+    $('#cartesProg').innerHTML = (JC.ORDRE_CARTES || []).map(carteHTML).join('');
     $('#dlgRobot').showModal();
   }
   const ETAPES = ['nonconnecte', 'recherche', 'detecte', 'connexion', 'connecte'];
@@ -141,10 +170,13 @@
     $('#btConnecter').disabled = !p.bluetooth || ['recherche', 'connexion', 'detecte'].includes(B.etat);
     $('#btConnecter').textContent = c ? 'Connecter un autre robot' : 'Rechercher et connecter';
     $('#btDeconnecter').disabled = !c && B.etat !== 'deconnexion';
+    $('#btSprk').hidden = p.transport !== 'serie'; if (p.transport === 'serie' && c) $('#btGuideSprk').open = false;
+    $('#btAutreSprk').disabled = $('#btTousPorts').disabled = $('#btConnecter').disabled;
     $('#capteursReels').hidden = !c;
     $('#btCalib').disabled = !c; $('#btLireBatt').disabled = !c || !p.capacites.batterie;
     $('#btTestLum').disabled = !c || !p.capacites.lumieres.length; $('#btTestOeil').disabled = !c || !(p.capacites.competences || []).includes('oeil');
     if (JC.Batterie) JC.Batterie.afficher();
+    if (carte()) { $('#txtBt').textContent = 'Carte programmable'; band.classList.remove('reel'); }
   }
   JC.bus.on('bt', ({ etat, message: m }) => {
     majBt();
@@ -222,7 +254,7 @@
     enChargement = true; courant = p;
     $('#nomProg').value = p.nom;
     if (p.niveau && p.niveau !== JC.reglages.get('niveau')) appliquerNiveau(p.niveau, true);
-    choisirRobot(JC.Robots[p.robot] && JC.Robots[p.robot].statut !== 'avenir' ? p.robot : 'dash', true);
+    choisirRobot(JC.Robots[p.robot] && JC.Robots[p.robot].statut !== 'avenir' && !(JC.estCarte(p.robot) && !permis(JC.Robots[p.robot].environnement)) ? p.robot : 'dash', true);
     chargerMonde(p.monde || JC.mondeDepuisCarte('simple'));
     Object.entries(MODES).forEach(([id, m]) => m.charger(p.modes[id]));
     afficherMode(MODES[p.modeActif] ? p.modeActif : 'blocs');
@@ -253,6 +285,8 @@
   }
 
   /* ---------- Niveau ---------- */
+  /* Sans compte élève : blocs seulement en 4–7 ans, tous les langages en 8–12 ans. */
+  const langagesLibres = () => JC.reglages.get('niveau') === 'debutant' ? ['blocs'] : null;
   function appliquerNiveau(n, silencieux) {
     if (restrictions && restrictions.niveau) n = restrictions.niveau;
     JC.reglages.set('niveau', n);
@@ -260,6 +294,7 @@
     $$('[data-niveau]').forEach(b => b.setAttribute('aria-pressed', b.dataset.niveau === n));
     JC.ModeBlocs.adapter(n, JC.app.profil());
     if (n === 'debutant' && JC.ModeTexte.forcerFrancais) JC.ModeTexte.forcerFrancais();
+    if (!restrictions) JC.ModeMicrobit.restreindre(langagesLibres());
     if (!silencieux) { toast(n === 'debutant' ? 'Mode 4 à 7 ans : grands blocs simples et flèches.' : 'Mode 8 à 12 ans : tout le langage.'); sauverBientot(); }
   }
 
@@ -330,6 +365,17 @@
       $$('.onglets [role=tab]').forEach(b => { b.hidden = !permis(b.dataset.mode); });
       if (restrictions) { if (restrictions.niveau) appliquerNiveau(restrictions.niveau, true); if (restrictions.python === false && JC.ModeTexte.forcerFrancais) JC.ModeTexte.forcerFrancais(); afficherMode(modeActif); }
       document.body.classList.toggle('sans-python', !!(restrictions && restrictions.python === false));
+      JC.ModeMicrobit.restreindre(restrictions ? restrictions.microbit : langagesLibres());
+      if (restrictions && carte() && !permis('microbit')) choisirRobot('dash');
+    },
+    /* Nouveau projet micro:bit (vide ou à partir d'une application modèle). */
+    async creerMicrobit(titre, modeleId) {
+      if (!permis('microbit')) return toast('Ton enseignant n\'a pas ouvert la micro:bit pour toi.');
+      const contenu = { robot: 'microbit', modeActif: 'microbit', modes: { microbit: modeleId ? { modele: modeleId } : null } };
+      if (JC.Espace && JC.Espace.nouveauProjetAvec && JC.Espace.role && JC.Espace.role() === 'eleve') return JC.Espace.nouveauProjetAvec(titre, contenu);
+      const p = JC.Stockage.nouveau(titre, 'microbit', JC.reglages.get('niveau'), JC.Sim.monde);
+      Object.assign(p, { robot: 'microbit', modeActif: 'microbit' }); p.modes = p.modes || {}; if (modeleId) p.modes.microbit = { modele: modeleId };
+      await JC.app.nouveauProgramme(p); toast('Nouveau projet micro:bit : ' + titre);
     },
     restrictions: () => restrictions, demanderNom,
     async nouveauProgramme(p) { if (courant) await sauver(true); ouvrirProgramme(p); await sauver(true); }
@@ -377,10 +423,19 @@
     $('#btnMenuProg').onclick = e => { e.stopPropagation(); const o = menuProg.hidden; menuProg.hidden = !o; $('#btnMenuProg').setAttribute('aria-expanded', o); };
     menuProg.addEventListener('click', () => { menuProg.hidden = true; $('#btnMenuProg').setAttribute('aria-expanded', false); });
     document.addEventListener('click', e => { if (!e.target.closest('.menu-prog')) { menuProg.hidden = true; $('#btnMenuProg').setAttribute('aria-expanded', false); } });
-    $('#cartesRobots').addEventListener('click', e => { const b = e.target.closest('[data-robot]'); if (b && !b.disabled) { choisirRobot(b.dataset.robot); $('#dlgRobot').close(); } });
-    $('#btnBt').onclick = dlgBt;
+    /* Menu « Plus » : réglages, aide, installation et niveau regroupés (rasoir d'Occam, charge cognitive) */
+    const menuPlus = $('#menuPlus');
+    const fermerPlus = () => { menuPlus.hidden = true; $('#btnPlus').setAttribute('aria-expanded', false); };
+    $('#btnPlus').onclick = e => { e.stopPropagation(); const o = menuPlus.hidden; menuPlus.hidden = !o; $('#btnPlus').setAttribute('aria-expanded', o); if (o) menuPlus.querySelector('button:not([hidden])').focus(); };
+    menuPlus.addEventListener('click', e => { if (e.target.closest('[role=menuitem]')) fermerPlus(); });
+    document.addEventListener('click', e => { if (!menuPlus.hidden && !e.target.closest('.menu-plus')) fermerPlus(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerPlus(); });
+    $('#dlgRobot').addEventListener('click', e => { const b = e.target.closest('[data-robot]'); if (b && !b.disabled) { choisirRobot(b.dataset.robot); $('#dlgRobot').close(); } });
+    $('#btnBt').onclick = () => carte() ? dlgRobots() : dlgBt();
     $('#btConnecter').onclick = () => JC.Bluetooth.rechercher(JC.app.profil());
     $('#btDeconnecter').onclick = () => JC.Bluetooth.deconnecter();
+    $('#btAutreSprk').onclick = () => JC.Bluetooth.rechercher(JC.app.profil(), { choisir: true });
+    $('#btTousPorts').onclick = () => JC.Bluetooth.rechercher(JC.app.profil(), { tousPorts: true });
     $$('[data-niveau]').forEach(b => { b.onclick = () => { if (restrictions) return; appliquerNiveau(b.dataset.niveau); if (b.dataset.niveau === 'debutant' && modeActif === 'texte') afficherMode('fleches'); }; });
     $('#nomProg').addEventListener('input', sauverBientot);
     $('#btnEnr').onclick = () => sauver(false);

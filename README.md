@@ -60,6 +60,32 @@ Une case du simulateur correspond à **20 cm** sur le plancher, une valeur modif
 | **Présentation** | Le bouton *Présenter* passe en plein écran, avec un grand simulateur à côté du programme (tableau interactif). |
 | **4–7 ans** | Les blocs ont des pictogrammes. Les consignes, les flèches et les blocs sont lus à voix haute. Une option *Grands boutons* est offerte pour les écrans tactiles. |
 
+## 2 quaterdecies. Version 2.5 : passe de design et d'accessibilité
+
+Aucune fonction retirée, aucun changement côté serveur : relancer `serveur/schema.sql` n'est pas nécessaire.
+
+- **Barre du haut dégraissée** : Réglages, Aide, Installer et le niveau de la classe sont réunis sous un seul bouton « … ». La cloche n'apparaît que s'il y a une alerte à lire.
+- **Panneau du simulateur** : deux blocs lisibles, les commandes puis la piste. Les capteurs simulés se replient (« Tester les capteurs »).
+- **Mode 4–7 ans** : « Pas à pas » et « Modifier la piste » sont masqués, pour alléger l'écran des plus jeunes.
+- **Défis** : « Ton prochain défi » marque le premier défi non réussi, et le résumé indique ce qu'il reste à faire (« 1 réussi sur 3 · encore 2 pour finir la liste »). Les badges passent sous les défis, repliés, avec leur compte.
+- **Formulaires de connexion** : bouton désactivé pendant l'envoi, vérification à la sortie du champ (et non à chaque frappe), contour rouge et message relié au champ fautif.
+- **Lisibilité** : 6 tailles de police au lieu de 10, 3 graisses au lieu de 5, rien sous 12,5 px, aucune cible interactive sous 40 px de haut, espacements sur une grille de 4 px.
+- **Téléphone** : l'en-tête tient sur deux rangées au lieu de trois ; aucun débordement horizontal à 390 px.
+- **Thème sombre** : la barre du navigateur suit enfin le thème au lieu de rester blanche.
+- **Détails** : icônes au trait à la place des emoji décoratifs (les emoji des élèves restent : ce sont leurs mots de passe), couleurs d'action plus calmes, messages passagers qui se mettent en pause au survol, menus qui s'ouvrent depuis leur bouton, une seule courbe d'animation.
+- Nouveau fichier : `js/icones.js`. Image d'aperçu pour les liens partagés : `icons/og.png`.
+
+Gardé en réserve, à essayer avec des élèves avant de l'adopter : couleurs de tuiles adoucies, logo à plat, quadrillage de fond et animation de validation à la connexion.
+
+## 2 terdecies. Version 2.4 : micro:bit (MakeCode intégré) et Sphero SPRK
+
+- **Choisir le matériel** : la fenêtre du robot devient « Choisir le matériel », avec deux familles : *Robots* (programmés dans Je Code) et *Cartes programmables* (micro:bit ; Arduino à venir). Le matériel est rattaché au projet.
+- **micro:bit** : l'éditeur Microsoft MakeCode est intégré dans Je Code (cadre en « mode contrôleur », en français). Blocs pour les 4–7 ans ; blocs, JavaScript et Python pour les 8–12 ans (réglable par classe). Simulateur et transfert (USB ou fichier .hex) sont ceux de MakeCode. Le projet MakeCode est enregistré dans le programme ou le projet Je Code, synchronisé avec la classe, partageable et visible par l'enseignant (code du programme).
+- **Applications modèles** : compteur, dé, thermomètre, alarme, chronomètre, mouvements, roche-papier-ciseaux, messages radio entre deux cartes, boussole, veilleuse, bruit (V2), mélodie, DEL externe sur P0 (`js/microbit-modeles.js`).
+- **Sphero SPRK (2014)** : guide de jumelage dans la fenêtre Bluetooth, réutilisation de la SPRK déjà autorisée, poignée de main (« ping ») avant d'annoncer la connexion, choix d'une autre SPRK et liste de dépannage.
+- Fichiers : `js/makecode.js`, `js/modes/microbit.js`, `js/microbit-modeles.js`, `js/robots/cartes.js`. Voir `ARCHITECTURE-MATERIEL.md`.
+- Serveur : relancer `serveur/schema.sql` (ajoute « micro:bit » aux environnements et le contrôle des langages).
+
 ## 2 duodecies. Version 2.3
 
 - Démarrage : l'écran de connexion est présent dès le chargement, sous l'animation ; l'interface n'apparaît qu'après le choix du rôle.

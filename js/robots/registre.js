@@ -57,7 +57,22 @@
     },
     connecte() { return this.etat === 'connecte' && this.connecteur && this.connecteur.estConnecte(); },
     /* Lancée par un clic : le navigateur affiche sa propre liste d'appareils. */
-    async rechercher(profil) {
+    /* SPRK (Bluetooth classique) : Chrome ne montre que les appareils DÉJÀ JUMELÉS dans le système.
+       options.tousPorts : liste sans filtre (dépannage) ; options.choisir : ne pas réutiliser le port déjà autorisé. */
+    async portSerie(options) {
+      const SPP = 0x1101, spp = id => id === SPP || (typeof id === 'string' && /^0*1101-0000-1000-8000-00805f9b34fb$/i.test(id));
+      if (!options.tousPorts && !options.choisir && navigator.serial.getPorts) {
+        try {
+          const deja = (await navigator.serial.getPorts()).filter(p => { try { return spp((p.getInfo() || {}).bluetoothServiceClassId); } catch (_) { return false; } });
+          if (deja.length === 1) return { port: deja[0], reutilise: true };
+        } catch (_) { }
+      }
+      if (options.tousPorts) return { port: await navigator.serial.requestPort() };
+      try { return { port: await navigator.serial.requestPort(this.connecteur.filtresSerie()) }; }
+      catch (e) { if (e.name === 'TypeError') return { port: await navigator.serial.requestPort() }; throw e; }
+    },
+    async rechercher(profil, options) {
+      options = options || {};
       if (!profil || !profil.bluetooth) { this.changer('erreur', 'Ce robot ne se connecte pas encore par Bluetooth.'); return; }
       const dispo = await this.disponible(profil);
       if (!dispo.ok) { this.changer('erreur', dispo.raison); return; }
@@ -67,15 +82,16 @@
       let appareil;
       try {
         if (profil.transport === 'serie') {
-          let port;
-          try { port = await navigator.serial.requestPort(this.connecteur.filtresSerie()); }
-          catch (e) { if (e.name === 'TypeError') port = await navigator.serial.requestPort(); else throw e; }
-          appareil = { name: profil.nom, port, serie: true };
+          const r = await this.portSerie(options);
+          appareil = { name: profil.nom, port: r.port, serie: true, reutilise: !!r.reutilise };
           if (!this.ecouteSerie) { this.ecouteSerie = true; navigator.serial.addEventListener('disconnect', ev => { if (this.appareil && this.appareil.port === ev.target) this.perdu(); }); }
         } else appareil = await navigator.bluetooth.requestDevice(this.connecteur.filtres());
       }
       catch (e) {
-        if (e.name === 'NotFoundError') { this.changer('nonconnecte', 'Recherche annulée.'); return; }
+        if (e.name === 'NotFoundError') {
+          this.changer('nonconnecte', profil.transport === 'serie' ? 'Aucune SPRK choisie. Si la liste était vide, jumelle d\'abord la SPRK dans les réglages Bluetooth de l\'ordinateur (voir le guide ci-dessous).' : 'Recherche annulée.');
+          return;
+        }
         this.changer('erreur', e.name === 'SecurityError' ? 'Le Bluetooth est bloqué ici. Ouvre Je Code directement dans Chrome.' : 'Recherche impossible : ' + e.message); return;
       }
       this.appareil = appareil;
@@ -90,6 +106,13 @@
         await this.connecteur.ouvrir(this.appareil);
         this.essais = 0; this.changer('connecte');
       } catch (e) {
+        if (this.appareil && this.appareil.serie) {
+          /* Un port réutilisé peut correspondre à une autre SPRK, éteinte : on propose de choisir. */
+          const deja = this.appareil.reutilise ? ' Si tu as plusieurs SPRK, utilise « Choisir une autre SPRK ».' : '';
+          this.changer('erreur', (e.code === 'muette' ? 'La SPRK est jumelée mais ne répond pas.' : 'Impossible d\'ouvrir la liaison avec la SPRK (' + (e.message || e) + ').')
+            + ' Secoue la SPRK pour la réveiller (elle clignote), ferme l\'appli Sphero sur les tablettes, puis réessaie.' + deja);
+          return;
+        }
         this.changer('erreur', 'Connexion impossible : ' + (e.message || e) + '. Vérifie que le robot est allumé et qu\'aucune tablette n\'y est connectée.');
       }
     },

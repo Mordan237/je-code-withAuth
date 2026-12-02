@@ -50,6 +50,12 @@
         this.ecrivain = port.writable.getWriter();
         this.ecrire = data => this.ecrivain.write(data);
         this.lire(port);
+        /* Poignée de main : un « ping » (DID 00, CID 01) avec réponse. Sans réponse, on n'annonce pas
+           une connexion : le port existe (jumelage) mais la SPRK dort ou est prise par un autre appareil. */
+        this.ok = true;
+        let rep = await this.envoyer(0x00, 0x01, [], true);
+        if (!rep) rep = await this.envoyer(0x00, 0x01, [], true);
+        if (!rep) { const e = new Error('aucune réponse au ping'); e.code = 'muette'; await this.fermer(); throw e; }
       }
       this.ok = true;
       /* réglages de départ : stabilisation, détection des chocs, couleur bleue, cap à zéro */

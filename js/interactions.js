@@ -30,12 +30,9 @@
     if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
     onde(b, e.clientX, e.clientY);
   }, true);
-  /* Clavier (Entrée, Espace) : onde partant du centre. */
-  document.addEventListener('keydown', e => {
-    if ((e.key !== 'Enter' && e.key !== ' ') || reduit()) return;
-    const b = document.activeElement; if (!b || b.tagName !== 'BUTTON' || b.disabled) return;
-    const r = b.getBoundingClientRect(); onde(b, r.left + r.width / 2, r.top + r.height / 2);
-  }, true);
+
+  /* Pas d'onde sur une touche du clavier : une pression au clavier ne se dessine pas
+     (« don't animate key presses »). Le focus visible suffit à montrer où l'on est. */
 
   /* Fermer une fenêtre en cliquant à côté : le clic doit commencer ET finir hors de la fenêtre
      (sinon, sélectionner du texte en glissant fermerait la fenêtre par erreur). */

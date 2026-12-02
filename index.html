@@ -5,7 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Je Code</title>
 <meta name="description" content="Je Code — programmer et piloter des robots éducatifs en français. École Sainte-Kateri.">
-<meta name="theme-color" content="#ffffff">
+<!-- Pas de flash de thème. Le fond du navigateur est peint avant le CSS,
+     et la barre du système suit le thème (clair ou sombre) au lieu de rester blanche. -->
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1015" media="(prefers-color-scheme: dark)">
+<!-- Aperçu partagé (Open Graph) : lien envoyé aux parents ou aux collègues. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Je Code — programmer des robots en français">
+<meta property="og:description" content="Dash, Dot, Sphero et micro:bit programmés en français, par blocs, flèches, texte ou voix. École élémentaire catholique Sainte-Kateri.">
+<meta property="og:image" content="icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Je Code : palette de flèches de programmation et piste du simulateur.">
+<meta property="og:locale" content="fr_CA">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -67,9 +81,6 @@
       <span class="st-txt"><b id="nomRobot">Dash</b><span id="txtBt">Non connecté</span></span>
       <span class="st-batt" id="stBatt" hidden><span class="bat" aria-hidden="true"><i></i></span><small></small></span>
     </button>
-    <div class="seg niveau" role="radiogroup" aria-label="Niveau">
-      <button data-niveau="debutant" aria-pressed="false">4–7 ans</button><button data-niveau="avance" aria-pressed="true">8–12 ans</button>
-    </div>
     <div class="fichier">
       <input id="nomProg" name="nom-programme" class="nom-prog" aria-label="Nom du programme" maxlength="60" autocomplete="off" spellcheck="false">
       <span id="etatSauve" class="etat-sauve">Enregistré</span>
@@ -83,11 +94,22 @@
           <button id="btnDuo" role="menuitem">Travail en duo…</button>
         </div>
       </div>
-      <button id="btnAlertes" class="ico cloche" aria-label="Alertes" title="Alertes"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.5L4 16v1h16v-1l-2-3.5V9a6 6 0 0 0-6-6Zm-2.2 15.5a2.3 2.3 0 0 0 4.4 0Z" fill="currentColor"/></svg><span class="badge-n" hidden>0</span></button>
+      <button id="btnAlertes" class="ico cloche" aria-label="Alertes" title="Alertes" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.5L4 16v1h16v-1l-2-3.5V9a6 6 0 0 0-6-6Zm-2.2 15.5a2.3 2.3 0 0 0 4.4 0Z" fill="currentColor"/></svg><span class="badge-n" hidden>0</span></button>
       <button id="cadenas" class="cadenas ico" title="Mode enseignant : certaines fonctions sont verrouillées" aria-label="Mode enseignant verrouillé" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
-      <button id="btnInstaller" hidden>Installer</button>
-      <button id="btnReglages" class="ico" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.9 4.6-1.9 1.1.1 2.2-2 1.9-2.2-.2-1.2 1.9h-2.8l-1.2-1.9-2.2.2-2-1.9.1-2.2-1.9-1.1v-2.2l1.9-1.1-.1-2.2 2-1.9 2.2.2L10.6 2h2.8l1.2 1.9 2.2-.2 2 1.9-.1 2.2 1.9 1.1Z"/></svg></button>
-      <button id="btnAide" class="ico" title="Aide" aria-label="Aide">?</button>
+      <div class="menu-prog menu-plus">
+        <button id="btnPlus" class="ico" aria-haspopup="menu" aria-expanded="false" aria-label="Réglages, aide et niveau" title="Réglages, aide et niveau"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
+        <div class="menu menu-haut" id="menuPlus" role="menu" hidden>
+          <div class="mp-niveau section-enseignant">
+            <span class="mp-titre" id="mpNivTitre">Niveau de la classe</span>
+            <div class="seg niveau" role="radiogroup" aria-labelledby="mpNivTitre">
+              <button data-niveau="debutant" aria-pressed="false">4–7 ans</button><button data-niveau="avance" aria-pressed="true">8–12 ans</button>
+            </div>
+          </div>
+          <button id="btnReglages" role="menuitem">Réglages…</button>
+          <button id="btnAide" role="menuitem">Aide et visite guidée…</button>
+          <button id="btnInstaller" role="menuitem" hidden>Installer l'application</button>
+        </div>
+      </div>
     </div>
     <button id="btnCompte" class="compte-puce" hidden></button>
     <button class="stop-urgence" id="btnUrgence" title="Arrêt d'urgence (touche Échap)">STOP</button>
@@ -100,6 +122,7 @@
     <button role="tab" data-mode="texte"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>Texte</button>
     <button role="tab" data-mode="voix"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Voix</button>
     <button role="tab" data-mode="telecommande"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="4" fill="currentColor"/><circle cx="12" cy="9" r="3" fill="#fff"/></svg>Télécommande</button>
+    <button role="tab" data-mode="microbit" class="onglet-carte"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3" fill="currentColor"/><g fill="#fff"><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="10" r="1.3"/><circle cx="16" cy="10" r="1.3"/><circle cx="8" cy="14" r="1.3"/><circle cx="16" cy="14" r="1.3"/><path d="M9.5 15.6c1.4 1 3.6 1 5 0" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/></g></svg>micro:bit · MakeCode</button>
     <button id="btnDefis" class="btn-defis"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21l1.5-7L2 9.3l7-.8z" fill="currentColor"/></svg>Défis</button>
     <div class="convertir">
       <button id="btnConvertir" aria-haspopup="menu">Convertir vers…</button>
@@ -115,9 +138,11 @@
       <div class="mode-zone" data-zone="texte" hidden></div>
       <div class="mode-zone" data-zone="voix" hidden></div>
       <div class="mode-zone" data-zone="telecommande" hidden></div>
+      <div class="mode-zone" data-zone="microbit" hidden></div>
     </section>
 
     <aside class="simu">
+      <section class="sim-groupe sim-commandes" aria-label="Commandes du programme">
       <div class="exec" role="toolbar" aria-label="Exécution">
         <button id="btnExec" class="go">▶ Exécuter</button>
         <button id="btnPause">❚❚ Pause</button>
@@ -126,6 +151,8 @@
         <button id="btnRaz" title="Replacer le robot au départ">↺</button>
       </div>
       <div class="bandeau-mode" id="bandeauMode">SIMULATION — aucun robot réel connecté</div>
+      </section>
+      <section class="sim-groupe sim-piste" aria-label="Piste du simulateur">
       <div class="env">
         <select id="selEnv" aria-label="Environnement de simulation"></select>
         <button id="btnEditer" aria-pressed="false">Modifier</button>
@@ -147,7 +174,8 @@
       <p class="consigne" id="consigne"></p>
       <div class="toile-sim"><canvas id="toileSim" tabindex="0" aria-label="Simulateur. En mode Modifier : flèches pour choisir une case, Entrée pour poser l'outil." aria-describedby="consigne"></canvas></div>
       <div class="resultat" id="resultat" hidden></div>
-      <div class="boutons-sim" id="boutonsSim"><span>Capteurs :</span><button data-b="0" title="Bouton principal">Bouton</button><button data-b="1">1</button><button data-b="2">2</button><button data-b="3">3</button><button data-sim="bruit" title="Simuler un claquement de mains">Bruit</button><button data-sim="souleve" title="Simuler le robot soulevé">Soulever</button></div>
+      <details class="boutons-sim" id="boutonsSim"><summary>Tester les capteurs</summary><button data-b="0" title="Bouton principal">Bouton</button><button data-b="1">1</button><button data-b="2">2</button><button data-b="3">3</button><button data-sim="bruit" title="Simuler un claquement de mains">Bruit</button><button data-sim="souleve" title="Simuler le robot soulevé">Soulever</button></details>
+      </section>
       <div class="vars" id="vars" hidden></div>
       <ol class="journal" id="journal" aria-live="polite"></ol>
     </aside>
@@ -155,7 +183,10 @@
 </div>
 
 <!-- Boîtes de dialogue -->
-<dialog id="dlgRobot" class="dlg large"><form method="dialog"><h2>Choisir un robot</h2><div class="cartes-robots" id="cartesRobots"></div><div class="dlg-pied"><button value="annuler">Fermer</button></div></form></dialog>
+<dialog id="dlgRobot" class="dlg large"><form method="dialog"><h2>Choisir le matériel</h2>
+  <h3 class="mat-titre">Robots <small>programmés dans Je Code, testés dans le simulateur, pilotés en Bluetooth</small></h3><div class="cartes-robots" id="cartesRobots"></div>
+  <h3 class="mat-titre">Cartes programmables <small>programmées dans leur éditeur intégré, puis transférées sur la carte</small></h3><div class="cartes-robots" id="cartesProg"></div>
+  <div class="dlg-pied"><button value="annuler">Fermer</button></div></form></dialog>
 
 <dialog id="dlgBt" class="dlg"><form method="dialog">
   <h2>Connexion Bluetooth</h2>
@@ -171,6 +202,21 @@
   <p class="petit" id="btTestMsg" role="status" aria-live="polite"></p>
   <ol class="etapes-bt" id="etapesBt"></ol>
   <p class="petit" id="btConseil">Allume le robot et ferme l'appli Wonder sur les autres tablettes : un robot ne se connecte qu'à un seul appareil à la fois.</p>
+  <div id="btSprk" hidden><details class="guide-sprk" id="btGuideSprk" open>
+    <summary>Première fois avec la SPRK ? Jumelle-la d'abord</summary>
+    <p class="petit">La première SPRK (2014) utilise le Bluetooth « classique ». Chrome ne la voit que si elle est <b>déjà jumelée</b> dans les réglages de l'ordinateur. La SPRK+ n'a pas besoin de cette étape.</p>
+    <ol class="petit">
+      <li>Secoue la SPRK pour la réveiller : elle clignote de trois couleurs.</li>
+      <li>Ferme l'appli Sphero sur les tablettes et téléphones proches : la SPRK n'accepte qu'un appareil à la fois.</li>
+      <li>Ouvre les réglages Bluetooth de l'ordinateur :<br>
+        <b>Chromebook</b> : Paramètres › Bluetooth › Associer un nouvel appareil.<br>
+        <b>Windows</b> : Paramètres › Bluetooth et appareils › Ajouter un appareil › Bluetooth.<br>
+        <b>macOS</b> : Réglages Système › Bluetooth.</li>
+      <li>Choisis l'appareil « Sphero-… » (les trois lettres rappellent ses couleurs, par exemple Sphero-RGB) et associe-le.</li>
+      <li>Reviens ici et clique sur « Rechercher et connecter », puis choisis la SPRK dans la liste de Chrome.</li>
+    </ol>
+  </details>
+  <div class="dlg-barre"><button type="button" id="btAutreSprk">Choisir une autre SPRK…</button><button type="button" id="btTousPorts">Dépannage : afficher tous les ports…</button></div></div>
   <div class="dlg-pied"><button type="button" id="btConnecter" class="go">Rechercher et connecter</button><button type="button" id="btDeconnecter" class="danger">Déconnecter</button><button value="fermer">Fermer</button></div>
 </form></dialog>
 
@@ -225,8 +271,8 @@
   </div>
   <div class="defis-progres"><p class="petit" id="defisResume"></p><div class="barre-progres" aria-hidden="true"><span id="defisBarre"></span></div></div>
   <div class="selection-barre" id="selectionBarre" hidden></div>
-  <details class="badges-zone" open><summary>Mes badges</summary><div class="badges" id="badges"></div></details>
   <div class="cartes-defis" id="cartesDefis"></div>
+  <details class="badges-zone"><summary>Mes badges</summary><div class="badges" id="badges"></div></details>
   <details class="curriculum"><summary>Liens avec le curriculum de l'Ontario</summary><div id="curriculumTexte"></div></details>
   <div class="dlg-pied"><button value="fermer">Fermer</button></div>
 </form></dialog>
@@ -290,7 +336,7 @@
 
 <dialog id="dlgMessage" class="dlg"><form method="dialog"><h2 id="msgTitre"></h2><div id="msgCorps"></div><div class="dlg-pied" id="msgPied"></div></form></dialog>
 
-<dialog id="dlgAide" class="dlg large"><form method="dialog"><h2>Comment utiliser Je Code</h2><div class="aide-corps" id="aideCorps"></div><div class="dlg-pied"><button type="button" id="btnVisite">Faire la visite guidée</button><button value="fermer" class="go">Compris !</button></div></form></dialog>
+<dialog id="dlgAide" class="dlg large"><form method="dialog"><h2>Comment utiliser Je Code</h2><div class="aide-corps" id="aideCorps"></div><div class="dlg-pied"><button type="button" id="btnVisite">Faire la visite guidée</button><button value="fermer" class="go">Compris</button></div></form></dialog>
 
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="alertes" id="alertes" aria-live="polite"></div>
@@ -302,6 +348,7 @@
 <script src="vendor/blockly/msg/fr.js"></script>
 <script src="js/interactions.js"></script>
 <script src="js/outils.js"></script>
+<script src="js/icones.js"></script>
 <script src="js/ir.js"></script>
 <script src="vendor/qrcode/qrcode.js"></script>
 <script src="js/langage.js"></script>
@@ -310,6 +357,7 @@
 <script src="js/robots/dash.js"></script>
 <script src="js/robots/sphero.js"></script>
 <script src="js/robots/registre.js"></script>
+<script src="js/robots/cartes.js"></script>
 <script src="js/moteur.js"></script>
 <script src="js/stockage.js"></script>
 <script src="js/defis.js"></script>
@@ -320,6 +368,9 @@
 <script src="js/visage.js"></script>
 <script src="js/modes/voix.js"></script>
 <script src="js/modes/telecommande.js"></script>
+<script src="js/makecode.js"></script>
+<script src="js/microbit-modeles.js"></script>
+<script src="js/modes/microbit.js"></script>
 <script src="js/app.js"></script>
 <script src="js/alertes.js"></script>
 <script src="js/atelier.js"></script>

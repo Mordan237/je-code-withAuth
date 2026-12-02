@@ -7,6 +7,14 @@ Sans serveur, Je Code fonctionne en **mode démo** : tout reste sur l'ordinateur
 
 ---
 
+## Mise à jour (version 2.4 : micro:bit)
+
+Même démarche : **SQL Editor → New query**, collez **tout** `serveur/schema.sql`, puis **Run**.
+Cela ajoute l'environnement « micro:bit » aux méthodes permises et le contrôle des langages MakeCode
+(le serveur refuse un projet micro:bit en Python si Python n'est pas permis à l'élève).
+Si vous aviez déjà coché une liste de méthodes pour la classe, cochez **micro:bit** dans
+*Réglages de la classe* pour l'ouvrir à vos élèves. L'école doit permettre le site `makecode.microbit.org`.
+
 ## Mise à jour (version 2.1 : profils élèves, emoji, projets, travail en équipe)
 
 Si votre serveur est déjà installé : **SQL Editor → New query**, collez de nouveau **tout** le fichier

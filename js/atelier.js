@@ -3,7 +3,7 @@
 (function (JC) {
   'use strict';
   const $ = JC.$, $$ = JC.$$;
-  const NOMS_MODES = { blocs: 'Blocs', fleches: 'Flèches', trace: 'Tracé', texte: 'Texte', voix: 'Voix', telecommande: 'Télécommande' };
+  const NOMS_MODES = { blocs: 'Blocs', fleches: 'Flèches', trace: 'Tracé', texte: 'Texte', voix: 'Voix', telecommande: 'Télécommande', microbit: 'micro:bit' };
   let defiActif = null, filtre = 'tous', prediction = null, refDepart = null;
   const empreinte = prog => prog ? JSON.stringify(prog, (k, v) => k === 'src' ? undefined : v) : '';
 
@@ -37,12 +37,17 @@
     $('#defisResume').textContent = (JC.Defis.externe ? 'Mes défis de la classe' : JC.Defis.proposes() ? 'Défis proposés par l\'enseignant' : 'Défis ' + (JC.reglages.get('niveau') === 'debutant' ? '4–7 ans' : '8–12 ans')) + ' : ' + reussis + ' réussi(s) sur ' + tous.length + ', ' + etoiles + ' étoile(s).';
     $('#selectionBarre').hidden = true; $('.badges-zone').hidden = false;
     $('#defisBarre').style.width = (tous.length ? Math.round(100 * reussis / tous.length) : 0) + '%';
+    /* Il reste… (effet de gradient d'objectif) et le prochain défi non terminé est signalé (effet Zeigarnik) */
+    const reste = tous.length - reussis;
+    $('#defisResume').textContent = tous.length ? (reste === 0 ? 'Tous les défis sont réussis : ' + reussis + ' sur ' + tous.length + ', ' + etoiles + ' étoile' + (etoiles > 1 ? 's' : '') + '.' : reussis + ' réussi' + (reussis > 1 ? 's' : '') + ' sur ' + tous.length + ' · encore ' + reste + ' pour finir la liste') : $('#defisResume').textContent;
+    const prochain = liste.find(d => !(prog[d.id] && prog[d.id].reussi));
     $('#badges').innerHTML = JC.Defis.badges().map(b => '<div class="badge' + (b.obtenu ? ' obtenu' : '') + '" title="' + JC.esc(b.texte) + '">' + medaille(b) + '<b>' + JC.esc(b.nom) + '</b><span class="petit">' + (b.obtenu ? 'Obtenu' : JC.esc(b.texte)) + '</span></div>').join('');
+    { const b = JC.Defis.badges(), ob = b.filter(x => x.obtenu).length, sm = document.querySelector('.badges-zone summary'); if (sm) sm.textContent = 'Mes badges · ' + ob + ' sur ' + b.length; }
     const C = JC.Defis.CURRICULUM;
     $('#curriculumTexte').innerHTML = '<p class="petit">' + JC.esc(C.titre) + '</p><dl><dt>C3.1</dt><dd>' + JC.esc(C['C3.1']) + '</dd><dt>C3.2</dt><dd>' + JC.esc(C['C3.2']) + '</dd></dl><p class="petit">Écrire son propre code : C3.1. Lire, prédire, déboguer ou modifier un code donné : C3.2.</p>';
     $('#cartesDefis').innerHTML = liste.length ? liste.map(d => {
       const p = prog[d.id] || {}, classe = String(d.id).startsWith('c-');
-      return '<article class="carte-defi' + (p.reussi ? ' reussi' : '') + '"><div class="cd-haut"><span class="etiq' + (d.niveau === 'debutant' ? ' jeune' : '') + '">' + (d.niveau === 'debutant' ? '4–7 ans' : '8–12 ans') + '</span><span class="etiq notion">' + JC.esc(d.notion || 'Défi de la classe') + '</span>' + JC.Defis.attentes(d).map(a => '<span class="etiq curr" title="' + JC.esc(JC.Defis.CURRICULUM[a]) + '">' + a + '</span>').join('') +
+      return '<article class="carte-defi' + (p.reussi ? ' reussi' : '') + (prochain && d.id === prochain.id ? ' prochain' : '') + '">' + (prochain && d.id === prochain.id ? '<span class="cd-prochain">Ton prochain défi</span>' : '') + '<div class="cd-haut"><span class="etiq' + (d.niveau === 'debutant' ? ' jeune' : '') + '">' + (d.niveau === 'debutant' ? '4–7 ans' : '8–12 ans') + '</span><span class="etiq notion">' + JC.esc(d.notion || 'Défi de la classe') + '</span>' + JC.Defis.attentes(d).map(a => '<span class="etiq curr" title="' + JC.esc(JC.Defis.CURRICULUM[a]) + '">' + a + '</span>').join('') +
         (p.reussi ? '<span class="cd-statut">✓ Réussi' + (p.etoile ? ' ★' : '') + '</span>' : d.planif && d.planif.fin ? '<span class="cd-echeance' + (d.planif.fin < new Date().toISOString().slice(0, 10) ? ' retard' : '') + '">' + (d.planif.fin < new Date().toISOString().slice(0, 10) ? 'En retard' : 'Jusqu\'au ' + new Date(d.planif.fin + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })) + '</span>' : '') + '</div><b>' + JC.esc(d.titre) + '</b><p>' + JC.esc(d.consigne) + '</p>' +
         '<div class="cd-pied"><span class="petit">' + JC.esc(NOMS_MODES[d.mode] || '') + '</span>' + (classe ? '<button type="button" data-exporter="' + JC.esc(d.id) + '">Exporter</button><button type="button" data-retirer="' + JC.esc(d.id) + '" class="enseignant-seul">Retirer</button>' : '') +
         '<button type="button" data-fiche="' + JC.esc(d.id) + '">Fiche</button><button type="button" class="go" data-defi="' + JC.esc(d.id) + '">Commencer</button></div></article>';

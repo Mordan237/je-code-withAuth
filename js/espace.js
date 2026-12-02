@@ -8,14 +8,14 @@
   const $ = JC.$, esc = JC.esc, S = () => JC.Serveur;
   const IMAGES = [['🐶', 'chien'], ['🐱', 'chat'], ['🦊', 'renard'], ['🐸', 'grenouille'], ['🐢', 'tortue'], ['🦉', 'hibou'], ['🐝', 'abeille'], ['🐟', 'poisson'], ['🦁', 'lion']];
   const AVATARS = ['🚀', '🌟', '🎈', '🌈', '⚽', '🎨', '🎸', '🍀', '🌙', '🔥', '💎', '🍎'];
-  const NOMS_MODES = { blocs: 'Blocs', fleches: 'Flèches', trace: 'Tracé', texte: 'Texte', voix: 'Voix', telecommande: 'Télécommande' };
+  const NOMS_MODES = { blocs: 'Blocs', fleches: 'Flèches', trace: 'Tracé', texte: 'Texte', voix: 'Voix', telecommande: 'Télécommande', microbit: 'micro:bit' };
   const img = n => IMAGES[(+n - 1 + 9) % 9];
   const imagesDe = code => String(code).split('-').map(n => img(n));
   const avatar = n => AVATARS[(+n || 0) % AVATARS.length];
   /* Emoji choisi par l'élève, sinon l'avatar attribué au hasard. */
   const visage = e => (e && e.emoji) || avatar(e && e.avatar);
   const EMOJIS = ['🦊', '🐼', '🐨', '🐯', '🦁', '🐸', '🐙', '🦄', '🐢', '🦉', '🐝', '🦋', '🐬', '🐳', '🦖', '🐲', '🚀', '🛸', '🌟', '🌈', '🔥', '⚡', '🍀', '🌻', '🍉', '🍕', '🍩', '⚽', '🏀', '🎨', '🎸', '🎮', '🤖', '👾', '💎', '🎈'];
-  const ICONES_MODE = { blocs: '🧩', fleches: '➡️', trace: '✏️', texte: '⌨️', voix: '🎤', telecommande: '🎮' };
+  const ICONES_MODE = { blocs: '🧩', fleches: '➡️', trace: '✏️', texte: '⌨️', voix: '🎤', telecommande: '🎮', microbit: '🔳' };
   const auj = () => new Date().toISOString().slice(0, 10);
   const dans = j => { const d = new Date(); d.setDate(d.getDate() + j); return d.toISOString().slice(0, 10); };
   const dateFr = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : '';
@@ -36,15 +36,23 @@
     if (!acc.parentNode) document.body.appendChild(acc);
     acc.addEventListener('click', clicAccueil);
     acc.addEventListener('submit', soumettreAccueil);
+    /* Vérification à la sortie du champ : on ne gronde pas l'élève pendant qu'il tape. */
+    acc.addEventListener('focusout', e => {
+      const i = e.target; if (!(i instanceof HTMLInputElement) || !i.value.trim()) return;
+      if (i.id === 'accCode' && i.value.trim().length < 6) return errAcc('Le code de classe a 6 caractères.', i);
+      if (i.type === 'email' && !i.checkValidity()) return errAcc('Cette adresse courriel est incomplète.', i);
+      if (i.id === 'accMdp2' && i.value.length < 8) return errAcc('Le mot de passe doit avoir 8 caractères ou plus.', i);
+      if (i.getAttribute('aria-invalid')) errAcc('');
+    }, true);
   }
   function etape(nom, donnees) {
     acc.dataset.etape = nom; const c = acc.querySelector('.acc-corps'), d = donnees || {};
     acc.querySelector('.acc-demo').hidden = !S().demo;
     if (nom === 'choix') c.innerHTML = `<div class="acc-choix">
-        <div class="acc-col"><button type="button" class="acc-carte" data-a="eleve"><span class="acc-ico" aria-hidden="true">${reprise.eleve ? visage(reprise.eleve.eleve) : '🎒'}</span><b>Je suis élève</b>
+        <div class="acc-col"><button type="button" class="acc-carte" data-a="eleve"><span class="acc-ico${reprise.eleve ? '' : ' trait'}" aria-hidden="true">${reprise.eleve ? visage(reprise.eleve.eleve) : JC.icone('sac')}</span><b>Je suis élève</b>
           <small>${reprise.eleve ? 'Continuer : ' + esc(reprise.eleve.eleve.prenom) + ' — ' + esc(reprise.eleve.classe.nom) : 'J\'ai un code de classe'}</small></button>
           ${reprise.eleve ? '<button type="button" class="acc-lien" data-a="autreEleve">Ce n\'est pas moi</button>' : ''}</div>
-        <div class="acc-col"><button type="button" class="acc-carte" data-a="enseignant"><span class="acc-ico" aria-hidden="true">🍎</span><b>Je suis enseignant ou enseignante</b>
+        <div class="acc-col"><button type="button" class="acc-carte" data-a="enseignant"><span class="acc-ico trait" aria-hidden="true">${JC.icone('tableau')}</span><b>Je suis enseignant ou enseignante</b>
           <small>${reprise.ens ? 'Continuer : ' + esc(reprise.ens.courriel) : 'Planifier et suivre ma classe'}</small></button>
           ${reprise.ens ? '<button type="button" class="acc-lien" data-a="autreEns">Changer de compte</button>' : ''}</div>
       </div><button type="button" class="acc-lien" data-a="libre">Essayer sans compte (rien n'est envoyé à l'enseignant)</button>`;
@@ -54,7 +62,7 @@
     if (nom === 'nom') c.innerHTML = `<h2>${esc(d.classe.nom)} — qui es-tu ?</h2><div class="acc-noms">${d.classe.eleves.map(e => `<button type="button" class="acc-nom" data-eleve="${esc(e.id)}"><span aria-hidden="true">${visage(e)}</span>${esc(e.prenom)}</button>`).join('') || '<p>Aucun élève dans cette classe pour l\'instant.</p>'}</div>
         <div class="acc-boutons"><button type="button" data-a="eleve">Changer de code</button></div>`;
     if (nom === 'images') c.innerHTML = `<h2><span aria-hidden="true">${visage(d.eleve)}</span> ${esc(d.eleve.prenom)}, touche tes 3 images dans l'ordre</h2>
-        <div class="acc-cases" aria-live="polite">${[0, 1, 2].map(i => `<span class="acc-case" data-i="${i}"></span>`).join('')}</div>
+        <div class="acc-cases" aria-live="polite">${[0, 1, 2].map(i => `<span class="acc-case" data-i="${i}" data-n="${i + 1}"></span>`).join('')}</div>
         <div class="acc-images">${IMAGES.map(([e, n], i) => `<button type="button" class="acc-img" data-img="${i + 1}" aria-label="${n}"><span aria-hidden="true">${e}</span></button>`).join('')}</div>
         <p class="acc-err" role="alert"></p><div class="acc-boutons"><button type="button" data-a="effacer">Effacer</button><button type="button" data-a="nomRetour">Ce n'est pas moi</button></div>`;
     if (nom === 'enseignant') c.innerHTML = `<form class="acc-form" data-f="ens"><h2>Espace enseignant</h2>
@@ -72,7 +80,21 @@
     acc.hidden = false;
     setTimeout(() => { const f = acc.querySelector('input:not([type=hidden]), .acc-carte, .acc-nom, .acc-img'); f && f.focus(); }, 30);
   }
-  const errAcc = t => { const z = acc.querySelector('.acc-err'); if (z) z.textContent = t; };
+  /* État d'erreur : le message, le champ marqué fautif et le lien entre les deux. */
+  const errAcc = (t, champ) => {
+    const z = acc.querySelector('.acc-err'); if (!z) return;
+    z.textContent = t;
+    if (!z.id) z.id = 'accErr';
+    const cible = champ || acc.querySelector('.acc-form input');
+    acc.querySelectorAll('input').forEach(i => { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); });
+    if (t && cible) { cible.setAttribute('aria-invalid', 'true'); cible.setAttribute('aria-describedby', z.id); cible.focus(); }
+  };
+  /* Bouton occupé : désactivé pendant l'envoi, pour qu'un double clic n'envoie pas deux fois. */
+  function occupe(form, actif, libelle) {
+    const b = form && form.querySelector('button.go'); if (!b) return;
+    if (actif) { b.dataset.libelle = b.dataset.libelle || b.textContent; b.disabled = true; b.setAttribute('aria-busy', 'true'); if (libelle) b.textContent = libelle; }
+    else { b.disabled = false; b.removeAttribute('aria-busy'); if (b.dataset.libelle) b.textContent = b.dataset.libelle; }
+  }
   let tmp = {};
   async function clicAccueil(e) {
     const b = e.target.closest('button'); if (!b) return;
@@ -116,15 +138,26 @@
   }
   function majCases() { acc.querySelectorAll('.acc-case').forEach((c, i) => { const n = tmp.images[i]; c.textContent = n ? img(n)[0] : ''; c.classList.toggle('plein', !!n); }); }
   async function soumettreAccueil(e) {
-    e.preventDefault(); const f = e.target.dataset.f;
+    e.preventDefault(); const form = e.target, f = form.dataset.f;
     if (f === 'code') {
-      const code = $('#accCode').value.trim().toUpperCase(); if (code.length < 4) return errAcc('Le code a 6 caractères.');
-      try { const c = await S().classeParCode(code); if (!c) return errAcc('Ce code de classe n\'existe pas. Vérifie chaque lettre.'); tmp = { code, classe: c }; etape('nom', tmp); }
-      catch (x) { errAcc(S().erreur(x).message); }
+      const code = $('#accCode').value.trim().toUpperCase();
+      if (code.length < 4) return errAcc('Le code de classe a 6 caractères.', $('#accCode'));
+      occupe(form, true, 'Vérification…');
+      try { const c = await S().classeParCode(code); if (!c) { occupe(form, false); return errAcc('Ce code de classe n\'existe pas. Vérifie chaque lettre.', $('#accCode')); } tmp = { code, classe: c }; etape('nom', tmp); }
+      catch (x) { occupe(form, false); errAcc(S().erreur(x).message, $('#accCode')); }
     }
-    if (f === 'ens') { try { await S().connexion($('#accCourriel').value.trim(), $('#accMdp').value); await apresConnexionEnseignant(); } catch (x) { errAcc(S().erreur(x).message); } }
-    if (f === 'mdp') { try { await S().changerMotDePasse($('#accMdp2').value); await apresConnexionEnseignant(); } catch (x) { errAcc(S().erreur(x).message); } }
+    if (f === 'ens') {
+      occupe(form, true, 'Connexion…');
+      try { await S().connexion($('#accCourriel').value.trim(), $('#accMdp').value); await apresConnexionEnseignant(); }
+      catch (x) { occupe(form, false); errAcc(S().erreur(x).message, $('#accCourriel')); }
+    }
+    if (f === 'mdp') {
+      occupe(form, true, 'Enregistrement…');
+      try { await S().changerMotDePasse($('#accMdp2').value); await apresConnexionEnseignant(); }
+      catch (x) { occupe(form, false); errAcc(S().erreur(x).message, $('#accMdp2')); }
+    }
   }
+
   function fermerAccueil() { acc.hidden = true; }
 
   /* =============================== ÉLÈVE =============================== */
@@ -134,7 +167,8 @@
     document.body.classList.add('mode-eleve'); document.body.classList.remove('mode-enseignant');
     const par = p.classe.parametres || {}, niveau = p.eleve.niveau || p.classe.niveau || 'avance';
     /* Méthodes et niveau viennent du serveur ; l'élève ne peut pas les changer. */
-    JC.app.restreindre({ modes: p.eleve.modes && p.eleve.modes.length ? p.eleve.modes : Object.keys(NOMS_MODES), niveau, python: niveau === 'avance' && par.python !== false });
+    JC.app.restreindre({ modes: p.eleve.modes && p.eleve.modes.length ? p.eleve.modes : Object.keys(NOMS_MODES), niveau, python: niveau === 'avance' && par.python !== false,
+      microbit: Array.isArray(p.eleve.microbit) && p.eleve.microbit.length ? p.eleve.microbit : (niveau === 'debutant' ? ['blocs'] : null) });
     document.querySelectorAll('dialog[open]').forEach(d => { if (d.id === 'dlgReglages') d.close(); });
     brancherProjets();
     majPuce();
@@ -183,7 +217,7 @@
     const b = $('#btnCompte'); if (!b) return;
     b.hidden = false;
     if (role.type === 'eleve') { b.innerHTML = '<span aria-hidden="true">' + visage(role.eleve) + '</span><span class="cp-txt">' + esc(role.eleve.prenom) + '</span><span class="cp-sous">Mon espace ▾</span>'; b.title = 'Mes projets, mes défis, mes paramètres — ' + role.classe.nom; b.setAttribute('aria-haspopup', 'menu'); }
-    else if (role.type === 'enseignant') { b.innerHTML = '<span aria-hidden="true">🍎</span><span class="cp-txt">Espace enseignant</span>'; b.title = 'Retour à l\'espace enseignant'; }
+    else if (role.type === 'enseignant') { b.innerHTML = JC.icone('tableau') + '<span class="cp-txt">Espace enseignant</span>'; b.title = 'Retour à l\'espace enseignant'; }
     else { b.innerHTML = '<span aria-hidden="true">👤</span><span class="cp-txt">Se connecter</span>'; b.title = 'Se connecter comme élève ou enseignant'; }
   }
   function clicCompte() {
@@ -206,7 +240,7 @@
   const J = () => S().jeton();
   const contenuDe = c => { const x = JC.copie(c); delete x.serveur; delete x.id; delete x.meta; return x; };
   const signature = c => { try { return JSON.stringify([c.modes, c.modeActif, c.monde, c.robot, c.nom]); } catch (_) { return ''; } };
-  const apercuDe = c => { try { return c.programme ? JC.IR.versTexte(c.programme) : ''; } catch (_) { return ''; } };
+  const apercuDe = c => { try { if (c.modeActif === 'microbit') return JC.ModeMicrobit.texte(c.modes && c.modes.microbit); return c.programme ? JC.IR.versTexte(c.programme) : ''; } catch (_) { return ''; } };
   const etat = t => { const z = $('#etatSauve'); if (z) z.textContent = t; };
 
   function brancherProjets() {
@@ -242,6 +276,14 @@
     etat('Enregistré dans la classe');
     demarrerSuivi();
     if (!silencieux) JC.app.toast('Projet ouvert : ' + r.titre);
+  }
+  /* Projet créé avec un contenu de départ (ex. : micro:bit à partir d'une application modèle). */
+  async function nouveauProjetAvec(titre, depart) {
+    if (projet) await envoyerProjet(true).catch(() => { });
+    const niv = role.eleve.niveau || 'avance';
+    const p = Object.assign(JC.Stockage.nouveau(titre, 'dash', niv, JC.mondeDepuisCarte(niv === 'debutant' ? 'simple' : 'obstacles')), depart);
+    try { const r = await S().projetCreer(J(), titre, contenuDe(p), ''); await ouvrirProjet(r.id, true); JC.app.toast('Nouveau projet : ' + titre); }
+    catch (x) { JC.app.toast(S().erreur(x).message); }
   }
   async function nouveauProjet(titre, silencieux) {
     if (projet) await envoyerProjet(true).catch(() => { });
@@ -310,11 +352,11 @@
       document.addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
     }
     if (!m.hidden) { m.hidden = true; return; }
-    m.innerHTML = `<button type="button" role="menuitem" data-m="projets"><span aria-hidden="true">📁</span>Mes projets</button>
-      <button type="button" role="menuitem" data-m="defis"><span aria-hidden="true">⭐</span>Mes défis</button>
-      <button type="button" role="menuitem" data-m="badges"><span aria-hidden="true">🏅</span>Mes badges</button>
-      <button type="button" role="menuitem" data-m="parametres"><span aria-hidden="true">${visage(role.eleve)}</span>Mes paramètres</button>
-      <button type="button" role="menuitem" data-m="sortir"><span aria-hidden="true">🚪</span>Se déconnecter</button>`;
+    m.innerHTML = `<button type="button" role="menuitem" data-m="projets">${JC.icone('dossier')}Mes projets</button>
+      <button type="button" role="menuitem" data-m="defis">${JC.icone('etoile')}Mes défis</button>
+      <button type="button" role="menuitem" data-m="badges">${JC.icone('medaille')}Mes badges</button>
+      <button type="button" role="menuitem" data-m="parametres">${JC.icone('reglages')}Mes paramètres</button>
+      <button type="button" role="menuitem" data-m="sortir">${JC.icone('sortie')}Se déconnecter</button>`;
     const r = $('#btnCompte').getBoundingClientRect(); m.style.top = (r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 250, r.left)) + 'px'; m.hidden = false;
     m.querySelector('button').focus();
   }
@@ -367,12 +409,12 @@
     const NOMS = { en_cours: 'En cours', termine: 'Terminés', equipe: 'En équipe' };
     const carte = p => {
       const autres = (p.membres || []).filter(m => m.id !== role.eleve.id);
-      return `<article class="pj-carte${projet && p.id === projet.id ? ' actuel' : ''}"><div class="pj-ico" aria-hidden="true">${ICONES_MODE[p.icone] || '🤖'}</div>
+      return `<article class="pj-carte${projet && p.id === projet.id ? ' actuel' : ''}"><div class="pj-ico" aria-hidden="true">${JC.iconeMode(p.icone) || JC.icone('dossier')}</div>
         <div class="pj-info"><b>${esc(p.titre)}</b><small>Créé le ${new Date(p.cree).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' })} · modifié le ${new Date(p.mis_a_jour).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' })}${p.modifie_par && autres.length ? ' par ' + esc(p.modifie_par) : ''}</small>
-        <span class="pj-statut ${p.statut}">${p.statut === 'termine' ? '✓ Terminé' : 'En cours'}</span>${projet && p.id === projet.id ? ' <span class="pj-statut ouvert">Ouvert</span>' : ''}
+        <span class="pj-etat">${p.statut === 'termine' ? 'Terminé' : 'En cours'}${projet && p.id === projet.id ? ' · ouvert maintenant' : ''}</span>
         ${autres.length ? `<span class="pj-membres">Avec ${autres.map(m => `<span>${visage(m)} ${esc(m.prenom)}</span>`).join(', ')}</span>` : ''}</div>
         <div class="pj-actions"><button type="button" class="go" data-p="ouvrir" data-id="${esc(p.id)}">Ouvrir</button>
-        <button type="button" data-p="statut" data-id="${esc(p.id)}" data-statut="${p.statut === 'termine' ? 'en_cours' : 'termine'}">${p.statut === 'termine' ? 'Reprendre' : 'Terminé !'}</button>
+        <button type="button" data-p="statut" data-id="${esc(p.id)}" data-statut="${p.statut === 'termine' ? 'en_cours' : 'termine'}">${p.statut === 'termine' ? 'Reprendre' : 'Marquer terminé'}</button>
         <button type="button" data-p="renommer" data-id="${esc(p.id)}" data-titre="${esc(p.titre)}">Renommer</button>
         ${par.collaboration && p.proprietaire ? `<button type="button" data-p="inviter" data-id="${esc(p.id)}">Inviter…</button>` : ''}
         <button type="button" class="danger" data-p="${p.proprietaire ? 'supprimer' : 'quitter'}" data-id="${esc(p.id)}" data-titre="${esc(p.titre)}">${p.proprietaire ? 'Supprimer' : 'Quitter'}</button></div></article>`;
@@ -380,7 +422,7 @@
     d.innerHTML = `<form method="dialog"><div class="me-tete"><span class="me-emoji" aria-hidden="true">${visage(role.eleve)}</span><div><h2>${esc(role.eleve.prenom)}</h2><p class="petit">${esc(role.classe.nom)}</p></div>
         <button type="button" data-p="parametres">Mes paramètres</button><span class="me-espace"></span><button type="button" data-p="defis">Mes défis</button><button type="button" data-p="sortir" class="danger">Se déconnecter</button></div>
       <div class="me-barre"><div class="ee-onglets" role="tablist">${Object.entries(NOMS).map(([k, n]) => `<button type="button" role="tab" data-onglet-pj="${k}" aria-selected="${espaceOnglet === k}">${n} <span class="petit">(${groupes[k].length})</span></button>`).join('')}</div>
-        <button type="button" class="go" data-p="nouveau">+ Nouveau projet</button></div>
+        <span class="me-boutons">${JC.app.restrictions() && JC.app.restrictions().modes.includes('microbit') ? '<button type="button" data-p="microbit">+ Projet micro:bit</button>' : ''}<button type="button" class="go" data-p="nouveau">+ Nouveau projet</button></span></div>
       <div class="pj-liste">${groupes[espaceOnglet].map(carte).join('') || `<p class="petit">${espaceOnglet === 'equipe' ? (par.collaboration ? 'Aucun projet en équipe. Crée un projet puis clique sur « Inviter… ».' : 'Le travail en équipe n\'est pas ouvert par ton enseignant.') : 'Aucun projet ici pour l\'instant.'}</p>`}</div>
       <div class="dlg-pied"><button value="ok">Fermer</button></div></form>`;
     if (!d.open) d.showModal();
@@ -390,6 +432,7 @@
     if (b.dataset.ongletPj) { espaceOnglet = b.dataset.ongletPj; return ouvrirMonEspace(); }
     const a = b.dataset.p, id = b.dataset.id, d = $('#dlgMonEspace');
     if (a === 'ouvrir') { d.close(); return ouvrirProjet(id); }
+    if (a === 'microbit') { d.close(); return JC.ModeMicrobit.galerie(); }
     if (a === 'nouveau') return JC.app.demanderNom ? JC.app.demanderNom('Nouveau projet', 'Mon projet', nom => { d.close(); nouveauProjet(nom); }) : (d.close(), nouveauProjet('Mon projet'));
     if (a === 'statut') { try { await S().projetModifier(J(), id, null, b.dataset.statut); if (projet && projet.id === id) projet.statut = b.dataset.statut; if (b.dataset.statut === 'termine') JC.celebrer && JC.celebrer(true); } catch (x) { JC.app.toast(S().erreur(x).message); } return ouvrirMonEspace(); }
     if (a === 'renommer') return JC.app.demanderNom('Renommer le projet', b.dataset.titre, async nom => { try { await S().projetModifier(J(), id, nom, null); if (projet && projet.id === id) { projet.titre = nom; $('#nomProg').value = nom; JC.app.courant().nom = nom; } } catch (x) { JC.app.toast(S().erreur(x).message); } ouvrirMonEspace(); });
@@ -555,7 +598,11 @@
       <fieldset class="exiges"><legend>Méthodes de programmation permises aux élèves</legend>${Object.entries(NOMS_MODES).map(([k, n]) => `<label class="coche"><input type="checkbox" name="erOnglet" value="${k}"${on.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</fieldset>
       <fieldset class="exiges"><legend>Adaptation et langages</legend>
         <label class="coche"><input type="checkbox" id="erAuto"${par.niveauAuto ? ' checked' : ''}> Adapter automatiquement les méthodes au niveau de chaque élève (4–7 ans : pas de mode Texte)</label>
-        <label class="coche"><input type="checkbox" id="erPython"${par.python !== false ? ' checked' : ''}> Permettre Python dans le mode Texte (8–12 ans)</label></fieldset>
+        <label class="coche"><input type="checkbox" id="erPython"${par.python !== false ? ' checked' : ''}> Permettre Python (mode Texte et micro:bit, 8–12 ans)</label>
+        <label class="champ">Langages dans l'éditeur micro:bit <select id="erMicrobit">
+          <option value="auto"${!par.microbitLangages || par.microbitLangages === 'auto' ? ' selected' : ''}>Selon le niveau : 4–7 ans en blocs, 8–12 ans blocs, JavaScript et Python</option>
+          <option value="blocs"${par.microbitLangages === 'blocs' ? ' selected' : ''}>Blocs seulement, pour tous</option>
+          <option value="tous"${par.microbitLangages === 'tous' ? ' selected' : ''}>Blocs, JavaScript et Python, pour tous</option></select></label></fieldset>
       <fieldset class="exiges"><legend>Profil et travail en équipe</legend>
         <label class="coche"><input type="checkbox" id="erEmoji"${par.emojiModifiable !== false ? ' checked' : ''}> Les élèves peuvent changer leur emoji après le premier choix</label>
         <label class="coche"><input type="checkbox" id="erCollab"${par.collaboration ? ' checked' : ''}> Les élèves peuvent inviter des camarades dans leurs projets</label></fieldset>
@@ -565,7 +612,7 @@
       <div class="dlg-barre"><button type="button" data-e="archiver">${c.archivee ? 'Désarchiver' : 'Archiver la classe'}</button><button type="button" class="danger" data-e="supprimerClasse">Supprimer la classe…</button></div></div>`;
   }
   /* ----- Réglages d'un élève (calcul identique à modes_effectifs côté serveur) ----- */
-  const TOUS_MODES = Object.keys(NOMS_MODES), JEUNES = ['blocs', 'fleches', 'trace', 'voix', 'telecommande'];
+  const TOUS_MODES = Object.keys(NOMS_MODES), JEUNES = ['blocs', 'fleches', 'trace', 'voix', 'telecommande', 'microbit'];
   function modesDe(e) {
     const par = ens.classe.parametres || {};
     if (Array.isArray(e.modes) && e.modes.length) return TOUS_MODES.filter(m => e.modes.includes(m));
@@ -618,7 +665,7 @@
   function voirProjet(id) {
     const p = (ens.projets || []).find(x => x.id === id); if (!p) return;
     JC.app.message(esc(p.titre), `<p>${(p.membres || []).map(m => { const e = ens.eleves.find(x => x.id === m); return e ? visage(e) + ' ' + esc(e.prenom) : ''; }).join(', ')} · ${p.statut === 'termine' ? 'Terminé' : 'En cours'} · version ${p.version}</p>
-      <p class="petit">Méthode : ${NOMS_MODES[p.icone] || '—'} · Programme (langage texte) :</p><pre class="ee-prog">${esc(p.apercu || '(programme vide ou non convertible en texte)')}</pre>`);
+      <p class="petit">Méthode : ${NOMS_MODES[p.icone] || '—'} · ${p.icone === 'microbit' ? 'Programme micro:bit (code MakeCode) :' : 'Programme (langage texte) :'}</p><pre class="ee-prog">${esc(p.apercu || '(programme vide ou non convertible en texte)')}</pre>`);
   }
 
   /* ----- Cartes de connexion et projection ----- */
@@ -683,12 +730,13 @@
     if (f === 'reglages') {
       const onglets = [...esp.querySelectorAll('[name=erOnglet]:checked')].map(i => i.value); if (!onglets.length) return JC.app.toast('Gardez au moins une méthode.');
       const nom = $('#erNom').value.trim() || ens.classe.nom;
-      try { await S().majClasse(ens.classe.id, { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets, niveauAuto: $('#erAuto').checked, python: $('#erPython').checked, emojiModifiable: $('#erEmoji').checked, collaboration: $('#erCollab').checked }) }); await chargerClasses(ens.classe.id); JC.app.toast('Réglages enregistrés.'); } catch (x) { JC.app.toast(S().erreur(x).message); }
+      try { await S().majClasse(ens.classe.id, { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets, niveauAuto: $('#erAuto').checked, python: $('#erPython').checked, microbitLangages: $('#erMicrobit').value, emojiModifiable: $('#erEmoji').checked, collaboration: $('#erCollab').checked }) }); await chargerClasses(ens.classe.id); JC.app.toast('Réglages enregistrés.'); } catch (x) { JC.app.toast(S().erreur(x).message); }
     }
   }
 
   /* =============================== DÉMARRAGE =============================== */
   JC.Espace = {
+    nouveauProjetAvec,
     role: () => role.type,
     _conflit: c => resoudreConflit(c),
     _inviter: id => confirmerInvitation(id),

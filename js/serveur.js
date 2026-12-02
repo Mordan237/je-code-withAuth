@@ -19,6 +19,7 @@
     EMOJI_VERROUILLE: 'Ton enseignant n\'a pas permis de changer d\'emoji.',
     PROJET_INTROUVABLE: 'Ce projet n\'existe plus ou tu n\'en fais plus partie.',
     METHODE_NON_PERMISE: 'Cette façon de programmer n\'est pas permise par ton enseignant.',
+    LANGAGE_NON_PERMIS: 'Ce langage (Python) n\'est pas permis par ton enseignant pour la micro:bit. Reviens aux blocs ou à JavaScript.',
     COLLABORATION_FERMEE: 'Ton enseignant n\'a pas ouvert le travail en équipe.',
     PAS_PROPRIETAIRE: 'Seul l\'élève qui a créé le projet peut inviter des camarades.',
     TROP_DE_PROJETS: 'Tu as trop de projets : supprime-en quelques-uns.',
@@ -108,7 +109,12 @@
     }
     const sauver = b => ecrire(CLE, b);
     const attendre = v => new Promise(r => setTimeout(() => r(JC.copie(v)), 60));
-    const TOUS = ['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande'], JEUNES = ['blocs', 'fleches', 'trace', 'voix', 'telecommande'];
+    const TOUS = ['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande', 'microbit'], JEUNES = ['blocs', 'fleches', 'trace', 'voix', 'telecommande', 'microbit'];
+    function langagesMicrobit(b, e) {
+      const c = b.classes.find(x => x.id === e.classe_id), par = c.parametres || {}, r = par.microbitLangages || 'auto';
+      if (r === 'blocs' || (r === 'auto' && (e.niveau || c.niveau) === 'debutant')) return ['blocs'];
+      return par.python === false ? ['blocs', 'javascript'] : ['blocs', 'javascript', 'python'];
+    }
     function modesEffectifs(b, e) {
       const c = b.classes.find(x => x.id === e.classe_id), par = c.parametres || {};
       if (Array.isArray(e.modes) && e.modes.length) return TOUS.filter(m => e.modes.includes(m));
@@ -117,7 +123,11 @@
       base = TOUS.filter(m => base.includes(m)); return base.length ? base : ['fleches'];
     }
     const membreDe = (b, e, id) => { const p = (b.projets || []).find(x => x.id === id); if (!p || !p.membres.includes(e.id)) throw erreur('PROJET_INTROUVABLE'); return p; };
-    const verifier = (b, e, contenu) => { if (contenu && contenu.modeActif && !modesEffectifs(b, e).includes(contenu.modeActif)) throw erreur('METHODE_NON_PERMISE'); };
+    const verifier = (b, e, contenu) => {
+      if (contenu && contenu.modeActif && !modesEffectifs(b, e).includes(contenu.modeActif)) throw erreur('METHODE_NON_PERMISE');
+      const mb = contenu && contenu.modes && contenu.modes.microbit;
+      if (mb && mb.header && mb.header.editor === 'pyprj' && !langagesMicrobit(b, e).includes('python')) throw erreur('LANGAGE_NON_PERMIS');
+    };
     const prenomDe = (b, id) => (b.eleves.find(x => x.id === id) || {}).prenom || null;
     const moi = b => { if (!b.session) throw new Error('Connexion requise.'); return b.session; };
     const mienne = (b, classe) => { const c = b.classes.find(x => x.id === classe && x.enseignant_id === moi(b)); if (!c) throw new Error('Classe introuvable.'); return c; };
@@ -152,7 +162,7 @@
         if (e.code_images !== images) { e.echecs = (e.echecs || 0) + 1; if (e.echecs >= 5) e.bloque = Date.now() + 300000; sauver(b); throw erreur('MAUVAIS_CODE'); }
         e.echecs = 0; e.bloque = 0; const j = uid(); b.jetons[j] = e.id; sauver(b); return j;
       },
-      async sessionEleve(j) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); return attendre({ eleve: { id: e.id, prenom: e.prenom, avatar: e.avatar, emoji: e.emoji || null, avatar_choisi: !!e.avatar_choisi, niveau: e.niveau || c.niveau, modes: modesEffectifs(b, e) }, classe: { nom: c.nom, niveau: c.niveau, parametres: c.parametres } }); },
+      async sessionEleve(j) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); return attendre({ eleve: { id: e.id, prenom: e.prenom, avatar: e.avatar, emoji: e.emoji || null, avatar_choisi: !!e.avatar_choisi, niveau: e.niveau || c.niveau, modes: modesEffectifs(b, e), microbit: langagesMicrobit(b, e) }, classe: { nom: c.nom, niveau: c.niveau, parametres: c.parametres } }); },
       async defisEleve(j) {
         const b = base(); const e = eleveJeton(b, j); const auj = aujourdhui();
         return attendre(b.planification.filter(p => p.classe_id === e.classe_id && (!p.debut || p.debut <= auj)).sort((a, c) => a.ordre - c.ordre).map(p => {

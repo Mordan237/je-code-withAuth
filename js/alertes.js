@@ -38,6 +38,8 @@
   function majCloche() {
     const b = $('#btnAlertes'); if (!b) return;
     const badge = b.querySelector('.badge-n'); badge.textContent = nonLues > 9 ? '9+' : nonLues; badge.hidden = !nonLues;
+    /* La cloche n'apparaît que s'il y a quelque chose à lire (rasoir d'Occam). */
+    b.hidden = !nonLues && !historique.length;
     b.setAttribute('aria-label', 'Alertes' + (nonLues ? ' (' + nonLues + ' nouvelles)' : ''));
   }
 
