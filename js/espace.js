@@ -20,6 +20,8 @@
   const dans = j => { const d = new Date(); d.setDate(d.getDate() + j); return d.toISOString().slice(0, 10); };
   const dateFr = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : '';
   const role = { type: null, eleve: null, classe: null, defis: [] };
+  /* Sessions retrouvées au démarrage : proposées sur l'écran de choix, jamais ouvertes d'office. */
+  const reprise = { eleve: null, ens: null };
 
   /* =============================== ACCUEIL =============================== */
   let acc;
@@ -39,8 +41,12 @@
     acc.dataset.etape = nom; const c = acc.querySelector('.acc-corps'), d = donnees || {};
     acc.querySelector('.acc-demo').hidden = !S().demo;
     if (nom === 'choix') c.innerHTML = `<div class="acc-choix">
-        <button type="button" class="acc-carte" data-a="eleve"><span class="acc-ico" aria-hidden="true">🎒</span><b>Je suis élève</b><small>J'ai un code de classe</small></button>
-        <button type="button" class="acc-carte" data-a="enseignant"><span class="acc-ico" aria-hidden="true">🍎</span><b>Je suis enseignant ou enseignante</b><small>Planifier et suivre ma classe</small></button>
+        <div class="acc-col"><button type="button" class="acc-carte" data-a="eleve"><span class="acc-ico" aria-hidden="true">${reprise.eleve ? visage(reprise.eleve.eleve) : '🎒'}</span><b>Je suis élève</b>
+          <small>${reprise.eleve ? 'Continuer : ' + esc(reprise.eleve.eleve.prenom) + ' — ' + esc(reprise.eleve.classe.nom) : 'J\'ai un code de classe'}</small></button>
+          ${reprise.eleve ? '<button type="button" class="acc-lien" data-a="autreEleve">Ce n\'est pas moi</button>' : ''}</div>
+        <div class="acc-col"><button type="button" class="acc-carte" data-a="enseignant"><span class="acc-ico" aria-hidden="true">🍎</span><b>Je suis enseignant ou enseignante</b>
+          <small>${reprise.ens ? 'Continuer : ' + esc(reprise.ens.courriel) : 'Planifier et suivre ma classe'}</small></button>
+          ${reprise.ens ? '<button type="button" class="acc-lien" data-a="autreEns">Changer de compte</button>' : ''}</div>
       </div><button type="button" class="acc-lien" data-a="libre">Essayer sans compte (rien n'est envoyé à l'enseignant)</button>`;
     if (nom === 'code') c.innerHTML = `<form class="acc-form" data-f="code"><label for="accCode">Le code de ta classe</label>
         <input id="accCode" class="acc-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(d.code || '')}" placeholder="ex. : K7P2QM" required>
@@ -72,8 +78,13 @@
     const b = e.target.closest('button'); if (!b) return;
     const a = b.dataset.a;
     if (a === 'choix') etape('choix');
-    if (a === 'eleve') etape('code', { code: S().codeClasse() });
-    if (a === 'enseignant') etape('enseignant');
+    if (a === 'eleve') {
+      if (reprise.eleve && S().jeton()) { etape('attente', { texte: 'Connexion à ta classe…' }); try { await entrerEleve(); if (acc.dataset.etape === 'attente') fermerAccueil(); } catch (x) { reprise.eleve = null; etape('code', { code: S().codeClasse() }); errAcc(S().erreur(x).message); } }
+      else etape('code', { code: S().codeClasse() });
+    }
+    if (a === 'enseignant') { if (reprise.ens) { etape('attente', { texte: 'Ouverture de votre espace…' }); try { await apresConnexionEnseignant(); } catch (x) { reprise.ens = null; etape('enseignant'); errAcc(S().erreur(x).message); } } else etape('enseignant'); }
+    if (a === 'autreEleve') { await S().fermerSessionEleve(); reprise.eleve = null; etape('code', { code: S().codeClasse() }); }
+    if (a === 'autreEns') { await S().deconnexion(); reprise.ens = null; etape('enseignant'); }
     if (a === 'libre') { try { localStorage.setItem('jecode.role', 'libre'); } catch (_) { } fermerAccueil(); entrerLibre(); }
     if (b.dataset.eleve) { tmp.eleve = tmp.classe.eleves.find(x => x.id === b.dataset.eleve); tmp.images = []; etape('images', tmp); }
     if (a === 'nomRetour') etape('nom', tmp);
@@ -152,7 +163,7 @@
   async function deconnexionEleve() {
     if (JC.Visite) JC.Visite.arreter();
     await envoyerProjet(true, true).catch(() => { }); arreterSuivi(); projet = null;
-    await S().fermerSessionEleve(); JC.Defis.externe = null; JC.app.restreindre(null);
+    await S().fermerSessionEleve(); reprise.eleve = null; JC.Defis.externe = null; JC.app.restreindre(null);
     role.type = null; document.body.classList.remove('mode-eleve');
     majPuce(); etape('code', { code: S().codeClasse() });
   }
@@ -635,7 +646,7 @@
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, a = d.e;
     if (a === 'app') { esp.hidden = true; document.body.classList.remove('espace-ouvert'); majPuce(); }
-    if (a === 'sortir') { await S().deconnexion(); try { localStorage.removeItem('jecode.role'); } catch (_) { } role.type = null; document.body.classList.remove('mode-enseignant', 'espace-ouvert'); esp.hidden = true; majPuce(); etape('choix'); }
+    if (a === 'sortir') { await S().deconnexion(); reprise.ens = null; try { localStorage.removeItem('jecode.role'); } catch (_) { } role.type = null; document.body.classList.remove('mode-enseignant', 'espace-ouvert'); esp.hidden = true; majPuce(); etape('choix'); }
     if (d.classe) { ens.classe = ens.classes.find(c => c.id === d.classe); rendreClasses(); await chargerClasse(); }
     if (d.onglet) { ens.onglet = d.onglet; rendreClasse(); }
     if (a === 'projeter') projeter();
@@ -692,12 +703,11 @@
       S().surRecuperation && S().surRecuperation(() => etape('nouveauMdp'));
       const lien = location.hash.match(/^#classe=([A-Za-z0-9]{4,8})$/);
       if (lien) { history.replaceState(null, '', adresse()); etape('code', { code: lien[1].toUpperCase() }); return; }
-      if (S().jeton()) { try { etape('attente', { texte: 'Connexion à ta classe…' }); await entrerEleve(); fermerAccueil(); return; } catch (x) { etape('code', { code: S().codeClasse() }); errAcc(S().erreur(x).message); return; } }
-      let s = null; try { s = await S().session(); } catch (_) { }
-      if (s) { try { role.type = 'enseignant'; document.body.classList.add('mode-enseignant'); majPuce(); await ouvrirEspace(); return; } catch (_) { } }
-      let r = null; try { r = localStorage.getItem('jecode.role'); } catch (_) { }
-      if (r === 'libre') { entrerLibre(); return; }
+      /* Toujours l'écran de choix d'abord ; une session encore valide devient « Continuer : … ». */
       etape('choix');
+      const [pe, se] = await Promise.all([S().jeton() ? S().monProfil().catch(() => null) : null, S().session().catch(() => null)]);
+      reprise.eleve = pe; reprise.ens = se;
+      if ((pe || se) && acc.dataset.etape === 'choix' && !acc.hidden) etape('choix');
     }
   };
 })(window.JC);

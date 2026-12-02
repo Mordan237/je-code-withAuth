@@ -688,3 +688,4 @@ body.mode-eleve #btnConvertir,body.mode-eleve #menuConvertir{display:none!import
 .menu-compte{min-width:230px}.menu-compte button{display:flex;gap:10px;align-items:center}.menu-compte button span[aria-hidden]{font-size:18px;width:24px;text-align:center}
 .mp-emoji{display:flex;align-items:center;gap:14px;margin-bottom:6px}.mp-emoji .me-emoji{font-size:44px}
 .mp-section{border:1px solid var(--ligne);border-radius:12px;padding:10px 14px;margin:10px 0;display:grid;gap:6px}.mp-section legend{font-weight:600;padding:0 6px}
+.acc-col{display:grid;gap:6px;align-content:start}.acc-col .acc-carte{width:100%}
