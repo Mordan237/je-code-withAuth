@@ -118,6 +118,43 @@ Détails qui ont demandé une correction pendant la mise au point :
 - `zone` accepte une fonction, pour les écrans que l'enregistrement redessine
   (onglet Réglages) : la cible est cherchée après la tâche, pas avant.
 
+## 2 sexdecies. Version 2.7 — Blue-Bot (TTS)
+
+Quatrième robot réel de Je Code, après Dash, Dot et les Sphero. `js/robots/bluebot.js`.
+
+**D'où vient le protocole.** TTS ne publie rien sur la liaison Bluetooth du
+Blue-Bot. Tout ce que contient le connecteur est relevé dans le code de
+l'émulateur en ligne officiel de Terrapin
+(https://bluebot.terrapinlogo.com/, `dist/bluebot/bundle.min.js`), qui pilote un
+vrai Blue-Bot par l'API Web Bluetooth. Relevé le 2 décembre 2026, revérifié
+point par point le 3. Rien n'est deviné.
+
+    service   0000fff0-0000-1000-8000-00805f9b34fb
+    notifier  0000fff1-…   écrire  0000fff2-…
+    trame     AA | longueur+2 | type | séquence | données | somme
+              somme = 256 − (somme des octets à partir de l'indice 1) & 255
+              séquence : nombre de morceaux dans le quartet haut, numéro dans le bas
+              morceaux de 40 octets, 200 commandes au maximum
+    types     0x80 état · 0x81 commande (1 = go, 2 = effacer) · 0x82 programme
+    opcodes   3 pause · 4 avancer · 5 reculer · 6/7 ¼ tour G/D
+              8/9 ⅛ tour G/D · 10/11 ⅜ tour G/D · 14 clignoter
+    programme type 0x82 suivi d'un octet 1 final, qui le fait partir tout de suite
+    pile      10 × quartet bas de l'octet 4 de la notification d'état
+
+**Ce que le robot sait faire, et pas plus.** Le Blue-Bot avance par cases de
+15 cm et tourne par huitièmes de tour : `pasCm: 15`, `pasAngle: 45`. Pas de
+lumières, pas de sons pilotables, pas de capteurs. Un angle quelconque est
+décomposé en ⅜, ¼ et ⅛ de tour — jamais arrondi en silence vers autre chose.
+
+**Ce qui n'est pas vérifié.** Le connecteur n'a jamais tourné avec un vrai
+Blue-Bot. Statut `experimental` tant que l'enseignant ne l'a pas essayé en
+classe. Les durées de déplacement ne figurent pas dans le protocole : elles sont
+lues sur l'état des moteurs quand le robot le signale, avec un repli par
+minuterie, jamais présentées comme mesurées quand elles ne le sont pas.
+
+Test : `o_t34.py` écrit dans un faux GATT et compare les octets produits au
+protocole relevé.
+
 ## 2 terdecies. Version 2.4 : micro:bit (MakeCode intégré) et Sphero SPRK
 
 - **Choisir le matériel** : la fenêtre du robot devient « Choisir le matériel », avec deux familles : *Robots* (programmés dans Je Code) et *Cartes programmables* (micro:bit ; Arduino à venir). Le matériel est rattaché au projet.

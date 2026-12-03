@@ -27,7 +27,7 @@
   JC.Robots.spike = avenir('spike', 'LEGO SPIKE Essential', 'LEGO Education', 'À étudier : compatibilité Bluetooth du concentrateur à vérifier avant de développer le connecteur.');
   JC.Robots.botley = avenir('botley', 'Botley', 'Learning Resources', 'À étudier : Botley se programme avec sa télécommande ; une connexion Bluetooth n\'est pas confirmée.');
   JC.Robots.cubetto = avenir('cubetto', 'Cubetto', 'Primo Toys', 'À étudier : Cubetto se programme avec sa planche de bois ; une connexion directe n\'est pas confirmée.');
-  JC.ORDRE_ROBOTS = ['dash', 'virtuel', 'sprkplus', 'sprk', 'dot', 'thymio', 'spike', 'botley', 'cubetto'];
+  JC.ORDRE_ROBOTS = ['dash', 'virtuel', 'bluebot', 'sprkplus', 'sprk', 'dot', 'thymio', 'spike', 'botley', 'cubetto'];
 
   /* Calibration propre à chaque robot (assistant de calibration) :
      distance = multiplie les distances envoyées, rotation = multiplie les angles. */

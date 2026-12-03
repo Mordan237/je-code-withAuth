@@ -305,6 +305,18 @@
       cx.fillStyle = rgb(S.lumieres.oreilles, '#0b4fb3'); cx.beginPath(); cx.arc(-7.5, 0, 2, 0, 7); cx.arc(7.5, 0, 2, 0, 7); cx.fill();
       cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(0, -2.5, 3.2, 0, 7); cx.fill();
       oeilDash(cx, 0, -2.5, S.oeil);
+    } else if (S.apparence === 'bluebot') {
+      /* Coque transparente, corps d'abeille, yeux bleus quand il est relié. */
+      cx.fillStyle = '#1e293b'; cx.fillRect(-10, -3, 2.5, 8); cx.fillRect(7.5, -3, 2.5, 8);
+      cx.fillStyle = 'rgba(214,232,247,.92)'; cx.beginPath(); cx.ellipse(0, 1, 8.4, 9.4, 0, 0, 7); cx.fill();
+      cx.strokeStyle = 'rgba(37,71,214,.55)'; cx.lineWidth = .9; cx.stroke();
+      cx.strokeStyle = 'rgba(30,41,59,.45)'; cx.lineWidth = 2.2;
+      for (const y of [3, 6.4]) { cx.beginPath(); cx.moveTo(-7, y); cx.lineTo(7, y); cx.stroke(); }
+      cx.fillStyle = '#2747d6'; cx.beginPath(); cx.arc(-3, -4.4, 2, 0, 7); cx.arc(3, -4.4, 2, 0, 7); cx.fill();
+      cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-3.6, -5, .8, 0, 7); cx.arc(2.4, -5, .8, 0, 7); cx.fill();
+      cx.strokeStyle = '#1e293b'; cx.lineWidth = 1; cx.beginPath();
+      cx.moveTo(-2.6, -8.6); cx.lineTo(-4.2, -12); cx.moveTo(2.6, -8.6); cx.lineTo(4.2, -12); cx.stroke();
+      cx.fillStyle = '#1e293b'; cx.beginPath(); cx.arc(-4.2, -12, 1.1, 0, 7); cx.arc(4.2, -12, 1.1, 0, 7); cx.fill();
     } else if (S.apparence === 'virtuel') {
       cx.fillStyle = '#1e293b'; cx.fillRect(-11, -6, 3, 12); cx.fillRect(8, -6, 3, 12);
       cx.fillStyle = '#7c3aed'; cx.beginPath(); cx.roundRect(-9, -9, 18, 18, 5); cx.fill();
