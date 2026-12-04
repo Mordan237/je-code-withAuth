@@ -32,11 +32,41 @@
      d'équipe ou de rôle arrive parfois après : on la jette, sinon les messages
      se recopient par-dessus les nouveaux. */
   let generation = 0;
+  let premiereLecture = true;
   /* Une seule lecture à la fois. Deux lectures lancées ensemble partent toutes
      deux du même « dernier » et ajoutent les mêmes messages : la liste double. */
   let enCours = false;
 
   const S = () => JC.Serveur;
+
+  /* ---------- Le son d'un message qui arrive ----------
+     Composé ici, pas repris d'une application existante : deux notes courtes
+     qui montent, attaque douce, extinction rapide. Environ 200 ms.
+     Il ne sonne que pour les messages des AUTRES, jamais pour les siens, et
+     pas plus d'une fois par seconde : vingt-quatre élèves dans une classe,
+     une rafale de messages ne doit pas devenir une sonnerie continue. */
+  let audio = null, dernierSon = 0;
+  function sonnerie() {
+    if (JC.reglages.get('sonChat') === false) return;
+    if (Date.now() - dernierSon < 1000) return;
+    dernierSon = Date.now();
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      /* Un onglet laissé de côté suspend le contexte : on le réveille. */
+      if (audio.state === 'suspended') audio.resume();
+      const t = audio.currentTime;
+      [[0, 784], [0.085, 1175]].forEach(([retard, hz]) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(hz, t + retard);
+        const d = t + retard;
+        g.gain.setValueAtTime(0.0001, d);
+        g.gain.exponentialRampToValueAtTime(0.22, d + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, d + 0.16);
+        o.connect(g).connect(audio.destination);
+        o.start(d); o.stop(d + 0.18);
+      });
+    } catch (_) { }
+  }
   /* Le jeton de l'élève appartient au module serveur, pas à l'espace.
      Il était cherché au mauvais endroit : la requête partait sans « p_jeton »,
      et PostgREST répondait qu'il ne trouvait pas la fonction — le paramètre
@@ -52,6 +82,7 @@
     p.setAttribute('aria-label', 'Clavardage de l\'équipe');
     p.innerHTML =
       '<header class="chat-tete"><b id="chatTitre">Mon équipe</b>' +
+      '<button type="button" id="chatSon" class="ico" aria-pressed="true" aria-label="Son des messages"></button>' +
       '<button type="button" id="chatFermerPan" class="ico" aria-label="Fermer le clavardage">✕</button></header>' +
       '<p class="chat-presents" id="chatPresents" aria-live="polite"></p>' +
       '<div class="chat-liste" id="chatListe" role="log" aria-live="polite" aria-relevant="additions"></div>' +
@@ -62,6 +93,16 @@
       '<button type="submit" class="go" id="chatGo">Envoyer</button></form>';
     document.body.append(p);
     p.querySelector('#chatFermerPan').onclick = () => basculer(false);
+    const bs = p.querySelector('#chatSon');
+    const majSon = () => {
+      const on = JC.reglages.get('sonChat') !== false;
+      bs.textContent = on ? '🔔' : '🔕';
+      bs.setAttribute('aria-pressed', String(on));
+      bs.setAttribute('aria-label', on ? 'Son des messages activé' : 'Son des messages coupé');
+      bs.title = on ? 'Couper le son des messages' : 'Remettre le son des messages';
+    };
+    bs.onclick = () => { JC.reglages.set('sonChat', JC.reglages.get('sonChat') === false); majSon(); if (JC.reglages.get('sonChat') !== false) { dernierSon = 0; sonnerie(); } };
+    majSon();
     p.querySelector('#chatForm').onsubmit = envoyer;
     /* Dès que l'élève retouche son message, le refus n'a plus lieu d'être affiché. */
     p.querySelector('#chatTexte').addEventListener('input', () => { if (refus) { refus = ''; dessiner(); } });
@@ -124,8 +165,12 @@
       if (neufs.length) {
         dernier = neufs[neufs.length - 1].id;
         messages = messages.concat(neufs).slice(-200);
-        if (!ouvertPanneau) { nonLus += neufs.filter(m => !m.moi).length; pastille(); }
+        const desAutres = neufs.filter(m => !m.moi);
+        /* Premier chargement : on ne sonne pas pour l'historique déjà écrit. */
+        if (desAutres.length && !premiereLecture) sonnerie();
+        if (!ouvertPanneau) { nonLus += desAutres.length; pastille(); }
       }
+      premiereLecture = false;
       dessiner(); majBouton();
     } catch (x) {
       /* Une panne de réseau ne doit pas vider le panneau : on garde ce qu'on a. */
@@ -178,7 +223,7 @@
     role = quiSuisJe || 'eleve';
     /* À un seul membre, il n'y a personne à qui écrire. */
     if (role === 'eleve' && (!p || (p.equipe || 1) < 2)) return detacher();
-    generation++; enCours = false;
+    generation++; enCours = false; premiereLecture = true;
     projet = p; dernier = 0; messages = []; nonLus = 0; refus = '';
     panneau(); bouton(); majBouton(); pastille();
     $('#chatTitre').textContent = role === 'enseignant' ? (p.titre || 'Équipe') : 'Mon équipe';

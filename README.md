@@ -507,3 +507,25 @@ une signature différente. Les deux coexistaient et PostgreSQL refusait de
 choisir — « function public.presence(...) is not unique ». Le schéma retire
 explicitement l'ancienne. Trouvé en exécutant le fichier sur un vrai
 PostgreSQL ; il aurait cassé le serveur de classe.
+
+## 2 unvicies. Version 3.2 — son d'arrivée d'un message
+
+Deux notes qui montent (784 Hz puis 1175 Hz à 85 ms), attaque de 12 ms,
+extinction en 160 ms. Environ 200 ms en tout. Synthétisé dans `js/chat.js` par
+l'API Web Audio, comme les autres sons de l'application : aucun fichier à
+charger. Le son est composé pour Je Code, il ne reprend pas celui d'une
+application existante.
+
+Trois garde-fous, qui comptent avec vingt-quatre élèves dans une pièce :
+- il ne sonne que pour les messages des AUTRES, jamais pour les siens ;
+- une sonnerie par seconde au maximum, pour qu'une rafale ne devienne pas une
+  sirène ;
+- rien au premier chargement : l'historique déjà écrit ne sonne pas.
+
+Une cloche dans l'en-tête du panneau coupe et remet le son. Le choix est gardé
+dans les réglages (`sonChat`), par élève et par poste. Le contexte audio est
+réveillé s'il a été suspendu par un onglet laissé de côté.
+
+Vérifié dans le navigateur (`o_t39.py`) en comptant les oscillateurs
+réellement créés : 0 au chargement, 2 à l'arrivée d'un message d'un camarade
+(les deux notes), 0 pour son propre message, 0 une fois la cloche coupée.

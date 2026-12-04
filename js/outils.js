@@ -28,7 +28,7 @@ window.JC = window.JC || {};
   JC.copie = o => JSON.parse(JSON.stringify(o));
 
   /* Réglages persistants (dans ce navigateur seulement). */
-  const DEFAUTS = { caseCm: 20, voix: true, inverser: false, vitesseSim: 1, niveau: 'avance', seuil: 30, lecture: true, grand: false, sonAlertes: true, calib: {}, visages: {}, verrou: { actif: false, nip: '', onglets: ['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande'], niveau: true, robot: true } };
+  const DEFAUTS = { caseCm: 20, voix: true, inverser: false, vitesseSim: 1, niveau: 'avance', seuil: 30, lecture: true, grand: false, sonAlertes: true, sonChat: true, calib: {}, visages: {}, verrou: { actif: false, nip: '', onglets: ['blocs', 'fleches', 'trace', 'texte', 'voix', 'telecommande'], niveau: true, robot: true } };
   let reglages = Object.assign({}, DEFAUTS);
   try { Object.assign(reglages, JSON.parse(localStorage.getItem('jecode.reglages') || '{}')); } catch (_) { }
   JC.reglages = {
