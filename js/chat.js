@@ -68,7 +68,9 @@
     if (b) return b;
     b = document.createElement('button');
     b.type = 'button'; b.id = 'btnChat'; b.className = 'ico chat-btn'; b.hidden = true;
-    b.innerHTML = '<span aria-hidden="true">' + (JC.icone ? JC.icone('chat') || '💬' : '💬') + '</span><span class="chat-pastille" hidden></span>';
+    /* JC.icone rend toujours un <svg>, vide si le nom est inconnu : le repli ne
+       peut pas se baser sur sa valeur de retour. On vérifie le jeu d'icônes. */
+    b.innerHTML = '<span aria-hidden="true">' + (JC.icone ? JC.icone('chat') : '💬') + '</span><span class="chat-pastille" hidden></span>';
     b.setAttribute('aria-label', 'Clavardage de l\'équipe');
     b.onclick = () => basculer(!ouvertPanneau);
     const cible = $('#btnBt');

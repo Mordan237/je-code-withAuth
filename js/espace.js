@@ -257,7 +257,8 @@
     if (branche) return; branche = true;
     JC.bus.on('programme-sauve', c => {
       if (role.type !== 'eleve' || !projet || !c || !c.serveur || c.serveur.id !== projet.id) return;
-      clearTimeout(envoiMinuterie); envoiMinuterie = setTimeout(() => envoyerProjet(false), 2500);
+      derniereActivite = Date.now(); cadenceSuivi();
+      clearTimeout(envoiMinuterie); envoiMinuterie = setTimeout(() => envoyerProjet(false), 1200);
     });
     const b = $('#btnProgs'); progsOrig = b.onclick;
     b.onclick = () => role.type === 'eleve' ? ouvrirMonEspace() : progsOrig && progsOrig();
@@ -337,21 +338,47 @@
     try { const r = await S().projetEnregistrer(J(), projet.id, contenuDe(c), apercuDe(c), projet.version, true); projet.version = r.version; c.serveur.version = r.version; derniereSig = signature(c); etat('Enregistré dans la classe'); }
     catch (x) { JC.app.toast(S().erreur(x).message); }
   }
-  /* Toutes les 15 secondes : un camarade a-t-il enregistré une nouvelle version ? */
+  /* Un camarade a-t-il enregistré une nouvelle version ?
+     Toutes les 3 s tant que l'équipe travaille, puis on se calme : au-delà de
+     deux minutes sans le moindre changement, toutes les 15 s. Interroger
+     souvent pendant une séance coûte peu — « projet_version » ne renvoie qu'un
+     numéro — et c'est ce qui fait qu'un camarade voit la modification tout de
+     suite au lieu d'attendre un quart de minute. */
+  const VITE = 3000, LENT = 15000, CALME = 120000;
+  let derniereActivite = Date.now(), cadenceActuelle = 0;
+  function cadenceSuivi() {
+    const voulue = Date.now() - derniereActivite < CALME ? VITE : LENT;
+    if (voulue === cadenceActuelle) return;
+    cadenceActuelle = voulue;
+    clearInterval(suivi);
+    suivi = setInterval(verifierVersion, voulue);
+  }
+  async function verifierVersion() {
+    cadenceSuivi();
+    if (!projet || document.hidden || JC.Moteur.etat !== 'arret') return;
+    const c = JC.app.courant(); if (!c || !c.serveur || c.serveur.id !== projet.id) return;
+    let v; try { v = await S().projetVersion(J(), projet.id); } catch (_) { return; }
+    if (v.version <= projet.version) return;
+    derniereActivite = Date.now(); cadenceSuivi();
+    JC.app.collecter();
+    if (signature(c) !== derniereSig) return envoyerProjet(false);   /* modifications locales : l'envoi détectera le conflit */
+    await ouvrirProjet(projet.id, true);
+    JC.app.toast((v.modifie_par || 'Un camarade') + ' a modifié le projet : version à jour.');
+  }
   function demarrerSuivi() {
     arreterSuivi();
-    suivi = setInterval(async () => {
-      if (!projet || document.hidden || JC.Moteur.etat !== 'arret') return;
-      const c = JC.app.courant(); if (!c || !c.serveur || c.serveur.id !== projet.id) return;
-      let v; try { v = await S().projetVersion(J(), projet.id); } catch (_) { return; }
-      if (v.version <= projet.version) return;
-      JC.app.collecter();
-      if (signature(c) !== derniereSig) return envoyerProjet(false);   /* modifications locales : l'envoi détectera le conflit */
-      await ouvrirProjet(projet.id, true);
-      JC.app.toast((v.modifie_par || 'Un camarade') + ' a modifié le projet : version à jour.');
-    }, 15000);
+    derniereActivite = Date.now(); cadenceActuelle = 0; cadenceSuivi();
+    /* Revenir sur l'onglet, c'est le moment où l'écart se voit le plus :
+       on regarde tout de suite au lieu d'attendre le prochain tour. */
+    document.addEventListener('visibilitychange', auRetour);
+    addEventListener('focus', auRetour);
   }
-  function arreterSuivi() { clearInterval(suivi); suivi = null; }
+  function auRetour() { if (projet && !document.hidden) { derniereActivite = Date.now(); cadenceSuivi(); verifierVersion(); } }
+  function arreterSuivi() {
+    clearInterval(suivi); suivi = null; cadenceActuelle = 0;
+    document.removeEventListener('visibilitychange', auRetour);
+    removeEventListener('focus', auRetour);
+  }
 
   /* ----- Menu sous le prénom de l'élève ----- */
   function menuEleve() {
@@ -817,6 +844,9 @@
     role: () => role.type,
     _conflit: c => resoudreConflit(c),
     _inviter: id => confirmerInvitation(id),
+    /* Appelé par « Travail en groupes » : inviter là où l'équipe se forme. */
+    inviter: () => { if (projet) return inviter(projet.id); espaceOnglet = 'equipe'; ouvrirMonEspace(); },
+    projetOuvert: () => projet && { id: projet.id, titre: projet.titre, equipe: projet.equipe || 1 },
     monEspace: () => ouvrirMonEspace(),
     parametres: () => ouvrirParametres(),
     projet: () => projet,

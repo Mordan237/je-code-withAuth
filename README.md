@@ -201,6 +201,11 @@ Trois défauts corrigés en cours de route, qui se reproduiraient ailleurs :
 - deux lectures lancées en même temps repartaient du même point et ajoutaient
   deux fois les mêmes messages ; les lectures sont sérialisées.
 
+**2.8.1** — le bouton du clavardage était invisible : `JC.icone('chat')` rend
+toujours un `<svg>`, vide quand le nom est inconnu, donc le repli `|| '💬'` ne
+se déclenchait jamais. Une icône « chat » a été ajoutée au jeu, et `JC.icone`
+avertit maintenant dans la console quand on lui demande un nom qui n'existe pas.
+
 **Ce qui n'est pas garanti.** Le filtre de mots arrête les insultes les plus
 courantes, pas l'ingéniosité d'un enfant de dix ans. C'est un garde-fou qui
 réduit le bruit ; la surveillance reste humaine. La conservation de sept jours
@@ -390,3 +395,29 @@ Les éditeurs n'ont pas à changer : les blocs, la télécommande et les capteur
 
 - Avant de publier Je Code pour la communauté, choisis une licence pour son code (par exemple MIT). Voir `CONTRIBUER.md`.
 - Bibliothèques incluses : Blockly (Google, licence Apache 2.0) et qrcode-generator (Kazuhiko Arase, licence MIT). Voir `LICENCES-TIERCES.md`.
+
+## 2 octodecies. Version 2.9 — travail en groupes et synchronisation plus vive
+
+**« Travail en duo » devient « Travail en groupes »** (`js/duo.js` — le nom de
+fichier est gardé pour ne pas casser les installations en ligne). De 2 à 4
+élèves sur un même poste, un rôle chacun : Pilote, Navigateur, Vérificateur,
+Gardien du temps. Au changement, tout le monde avance d'une place, donc sur un
+groupe de quatre chacun a tenu la souris au bout de quatre tours. C'est ce qui
+rend le partage équilibré plutôt que de le laisser au plus rapide.
+`JC.Duo.equilibre()` rend le nombre de pilotages de chacun.
+
+Le bouton « Inviter des camarades… » est désormais dans cette fenêtre : c'est
+là que le groupe se forme. Il appelle `JC.Espace.inviter()`, qui invite sur le
+projet ouvert ou, à défaut, ouvre « Mes projets » sur l'onglet En équipe.
+
+**Latence entre deux postes : de 17,5 s à 4,2 s au pire.** Elle venait
+entièrement de deux minuteries, pas du serveur (l'aller-retour mesuré est de
+l'ordre de 120 ms) :
+
+    envoi après la dernière frappe   2500 ms  →  1200 ms
+    relecture de la version         15000 ms  →   3000 ms tant que ça travaille
+                                                 15000 ms après 2 min de calme
+
+S'y ajoute une vérification immédiate au retour sur l'onglet, qui est le moment
+où l'écart se remarque le plus. La cadence rapide ne coûte presque rien :
+`projet_version` ne renvoie qu'un numéro de version.

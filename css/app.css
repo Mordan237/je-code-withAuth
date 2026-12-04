@@ -1163,3 +1163,13 @@ details.boutons-sim summary:active::before{filter:blur(1px)}
 .ee-signales h3{margin:0 0 10px;font-size:var(--t-titre);color:var(--rouge)}
 .ee-signales article{padding:9px 0;border-top:1px solid var(--ligne)}
 .ee-signales blockquote{margin:5px 0 7px;padding:7px 10px;border-radius:9px;background:var(--surface);font-size:var(--t-petit);overflow-wrap:anywhere}
+
+/* v2.9 — Travail en groupes : 2 à 4 rôles au lieu de deux. */
+.duo-roles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.duo-taille{display:flex;gap:14px;align-items:center;margin-bottom:10px;border:0;padding:0}
+.duo-taille legend{float:left;margin-inline-end:10px;font-weight:700;font-size:var(--t-petit)}
+.duo-r{display:flex;gap:6px;align-items:baseline;white-space:nowrap}
+.duo-r small{color:var(--doux);font-size:var(--t-meta)}
+/* Au-delà de deux, la pastille s'étire : on la laisse passer sur deux colonnes. */
+.duo-txt{grid-template-columns:repeat(2,auto);gap:1px 12px}
+@media (max-width:600px){.duo-txt{grid-template-columns:1fr}.duo-pastille{right:8px;left:8px;bottom:8px}}
