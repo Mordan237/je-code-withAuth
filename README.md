@@ -436,3 +436,74 @@ l'application n'avait pas. Il passe maintenant par `ouvrirSessionEleve`, comme
 une vraie connexion par code de classe. Une garde a été ajoutée : sans jeton,
 le panneau dit de se reconnecter au lieu de laisser remonter l'erreur du
 serveur.
+
+## 2 novodecies. Version 3.0 — présence et fusion par instruction
+
+Deux élèves peuvent enfin travailler en même temps sans que l'un perde son
+travail. C'était le vrai défaut du travail en équipe, et il ne tenait pas à la
+vitesse : le document entier était remplacé, donc modifier la 3ᵉ flèche pendant
+qu'un camarade modifiait la 7ᵉ provoquait un conflit.
+
+**Fusion à trois versions** (`js/fusion.js`). On compare la base commune, ma
+version et la sienne, case par case :
+
+    changé par un seul        → son changement est pris
+    changé pareil des deux    → pas un conflit
+    changé différemment       → conflit signalé, sur CETTE case seulement
+
+Les listes (flèches, traits du tracé) sont fusionnées par position, les textes
+par ligne, les objets clé par clé. Les blocs Blockly ne sont pas fusionnés en
+profondeur : si les deux y ont touché, c'est un conflit — mais si un seul y a
+touché, son travail passe, ce qui couvre presque tous les cas, les élèves
+travaillant dans un mode à la fois.
+
+La fenêtre de conflit ne s'ouvre plus que pour ce qui se contredit vraiment, et
+elle dit où : « Flèches (n° 2) ». Les deux boutons ne décident que de ces
+endroits-là ; tout le reste est conservé dans les deux cas.
+
+Vérifié par 20 cas en Node (`/tmp/t/fusion_test.js`) et par `o_t37.py` dans le
+navigateur : deux élèves modifient la 2ᵉ et la 4ᵉ flèche depuis la même base,
+le serveur détecte le conflit, la fusion rend `av, gauche, av, droite` — les
+deux changements — et zéro conflit restant.
+
+**Présence** (`presences`, fonctions `presence` et `presence_partir`). Un
+battement toutes les 3 s dit qui est sur le projet et qui modifie, et rapporte
+la version au passage : un seul aller-retour au lieu de deux. Le panneau
+d'équipe affiche « Ben modifie le programme… ». Au-delà de 20 s sans
+battement, la personne est retirée ; en quittant, elle se retire tout de suite.
+
+C'est le volet le plus utile en classe : il ne supprime pas les conflits, il
+les évite, parce que les élèves se coordonnent d'eux-mêmes.
+
+## 2 vicies. Version 3.1 — étiquettes, historique, exécution partagée
+
+**Les étiquettes du mode Tracé ne débordent plus.** La cause était une
+collision de noms : les puces d'état du Tracé et les médailles de « Mes
+badges » s'appelaient toutes `.badge`, et la règle des médailles
+(`display:grid; grid-template-columns:44px 1fr`), plus bas dans le fichier,
+l'emportait. Chaque étiquette tombait à 72 px de large sur quatre lignes.
+Les puces du Tracé ont maintenant leur propre classe `.etiq`. Mesuré à 1280 et
+1000 px : 139, 210 et 176 px de large, 24 px de haut, aucun débordement.
+
+**Historique du clavardage, exportable.** Un bouton « Exporter la
+conversation » dans le panneau enseignant écrit un fichier texte daté : classe,
+projet, date d'export, puis chaque message avec son horodatage, son auteur et
+la mention [SIGNALÉ] le cas échéant. Comme les messages s'effacent au bout de
+sept jours, c'est le seul moyen d'en garder une trace.
+
+**Exécution partagée.** Quand un élève lance le programme d'une équipe, ses
+coéquipiers le lancent aussi. L'événement voyage dans le battement de présence
+qui existait déjà : aucun aller-retour supplémentaire. Le pas à pas reste
+personnel — il sert à comprendre, pas à montrer. Une demande de plus de 10 s
+est ignorée (l'animation serait finie), et l'émetteur ne se rejoue pas
+lui-même.
+
+Décalage réel : jusqu'à 3 s, le temps d'un battement. Ce n'est pas une
+simultanéité à l'image près ; pour cela il faudrait le transport temps réel.
+
+**Un piège de schéma corrigé avant livraison.** Ajouter `p_execution` à
+`presence()` crée une NOUVELLE fonction : `create or replace` ne remplace pas
+une signature différente. Les deux coexistaient et PostgreSQL refusait de
+choisir — « function public.presence(...) is not unique ». Le schéma retire
+explicitement l'ancienne. Trouvé en exécutant le fichier sur un vrai
+PostgreSQL ; il aurait cassé le serveur de classe.

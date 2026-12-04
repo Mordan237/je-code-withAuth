@@ -101,8 +101,12 @@
   }
 
   /* ---------- Exécution ---------- */
-  async function executer(pasAPas) {
+  async function executer(pasAPas, venantDuCamarade) {
     if (JC.Moteur.etat !== 'arret') { if (pasAPas) JC.Moteur.pasSuivant(); else JC.Moteur.reprendre(); return; }
+    /* Exécution partagée : quand un élève lance le programme d'une équipe, ses
+       coéquipiers le lancent aussi, pour qu'ils regardent le robot ensemble.
+       Un pas à pas reste personnel : il sert à comprendre, pas à montrer. */
+    if (!venantDuCamarade && !pasAPas) JC.bus.emit('demande-execution', { a: Date.now() });
     const r = MODES[modeActif].versIR();
     if (!r.prog) { message('Le programme ne peut pas démarrer', '<p>' + JC.esc(r.erreur) + '</p>'); return; }
     if (JC.IR.estVide(r.prog)) { toast('Ton programme est vide : ajoute des instructions.'); return; }
@@ -417,6 +421,9 @@
     $('#menuConvertir').addEventListener('click', e => { const b = e.target.closest('[data-cible]'); if (b) convertir(b.dataset.cible); });
     document.addEventListener('click', e => { if (!e.target.closest('.convertir')) $('#menuConvertir').hidden = true; });
     $('#btnExec').onclick = () => executer(false);
+    /* Lancé par un camarade : on exécute sans le réannoncer, sinon les deux
+       postes se relanceraient l'un l'autre sans fin. */
+    JC.bus.on('execution-camarade', () => { if (JC.Moteur.etat === 'arret') executer(false, true); });
     $('#btnPas').onclick = () => executer(true);
     $('#btnPause').onclick = () => { if (JC.Moteur.etat === 'pause') JC.Moteur.reprendre(); else JC.Moteur.pause(); };
     $('#btnArret').onclick = () => JC.Moteur.arreter();

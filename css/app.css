@@ -134,9 +134,19 @@ body.debutant .blocklyToolboxCategoryLabel{font-size:18px!important}
 /* Les étiquettes passent à la ligne au lieu de se comprimer : sans
    flex-shrink:0, « Non réalisable : traverse un mur » se réduisait à une
    colonne de 72 px sur quatre lignes. */
-.tr-etat{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
-.badge{font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;background:var(--surface2)}
-.badge.vert{background:#dcfce7;color:#166534}.badge.rouge{background:#fee2e2;color:#991b1b}.badge.orange{background:#ffedd5;color:#9a3412}
+/* min-width:max-content empêche les étiquettes de se comprimer : faute de
+   place sur la ligne, la zone entière passe à la ligne suivante au lieu de
+   réduire « Non réalisable : traverse un mur » à une colonne de 72 px. */
+.tr-etat{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto;min-width:max-content;justify-content:flex-end}
+.tr-etat>.etiq{white-space:nowrap}
+@media (max-width:700px){.tr-etat{min-width:0;justify-content:flex-start}.tr-etat>.etiq{white-space:normal}}
+/* Étiquettes d'état du mode Tracé. Elles s'appelaient « badge », comme les
+   médailles de la section Mes badges, qui sont des grilles de 44 px + texte :
+   la règle des médailles, plus bas dans le fichier, l'emportait et réduisait
+   chaque étiquette à 72 px de large. Deux composants sans rapport ne
+   partagent plus le même nom de classe. */
+.etiq{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;background:var(--surface2);white-space:nowrap}
+.etiq.vert{background:#dcfce7;color:#166534}.etiq.rouge{background:#fee2e2;color:#991b1b}.etiq.orange{background:#ffedd5;color:#9a3412}
 .tr-corps{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:10px}
 .tr-toile{position:relative;border-radius:var(--r);border:2px solid var(--ligne);overflow:hidden;cursor:crosshair;background:var(--surface)}
 .tr-cote{overflow-y:auto;background:var(--surface2);border-radius:var(--r);padding:10px}
@@ -1176,3 +1186,9 @@ details.boutons-sim summary:active::before{filter:blur(1px)}
 /* Au-delà de deux, la pastille s'étire : on la laisse passer sur deux colonnes. */
 .duo-txt{grid-template-columns:repeat(2,auto);gap:1px 12px}
 @media (max-width:600px){.duo-txt{grid-template-columns:1fr}.duo-pastille{right:8px;left:8px;bottom:8px}}
+
+/* v3.0 — Présence dans l'équipe */
+.chat-presents{margin:0;padding:7px 12px;border-bottom:1px solid var(--ligne);background:var(--surface2);
+  font-size:var(--t-petit);color:var(--doux);min-height:1.2em}
+.chat-presents.chat-actif{color:var(--bleu);font-weight:700}
+.chat-ens-barre button+button{margin-top:6px}

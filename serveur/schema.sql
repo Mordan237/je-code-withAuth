@@ -812,3 +812,85 @@ grant execute on function public.chat_lire(uuid, uuid, bigint), public.chat_envo
 grant execute on function public.chat_ens_lire(uuid, bigint), public.chat_ens_envoyer(uuid, text),
   public.chat_fermer(uuid, boolean), public.chat_signales(uuid), public.chat_traiter(bigint, boolean),
   public.mots_classe(uuid), public.mots_modifier(uuid, text, boolean) to authenticated;
+
+-- =====================================================================
+
+-- =====================================================================
+-- Version 4 : présence dans un projet d'équipe
+-- Savoir qui travaille en ce moment, et qui est en train de modifier.
+-- C'est ce qui évite les conflits : les élèves se coordonnent d'eux-mêmes.
+-- Un battement toutes les 3 s sert aussi de vérification de version :
+-- un seul aller-retour au lieu de deux.
+-- =====================================================================
+
+create table if not exists public.presences (
+  projet_id uuid not null references public.projets(id) on delete cascade,
+  eleve_id uuid not null references public.eleves(id) on delete cascade,
+  prenom text not null,
+  modifie boolean not null default false,   -- a touché au programme depuis peu
+  vu timestamptz not null default now(),
+  primary key (projet_id, eleve_id)
+);
+create index if not exists presences_vu on public.presences(vu);
+alter table public.presences enable row level security;
+revoke all on public.presences from anon, authenticated;
+
+/* Battement : je dis que je suis là, et j'apprends qui d'autre l'est.
+   Rend aussi la version du projet, pour économiser un appel. */
+
+/* En quittant, on se retire tout de suite au lieu d'attendre les 20 s. */
+create or replace function public.presence_partir(p_jeton uuid, p_projet uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare el public.eleves;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  delete from public.presences where projet_id = p_projet and eleve_id = el.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+grant execute on function public.presence_partir(uuid, uuid) to anon;
+
+-- Exécution partagée : quand un élève lance le programme, ses coéquipiers
+-- le lancent aussi. L'événement voyage dans le battement de présence déjà
+-- existant : pas de nouvel aller-retour.
+alter table public.presences add column if not exists execution jsonb;
+
+/* Une version antérieure définissait presence() avec trois arguments.
+   « create or replace » ne remplace pas une signature différente : les deux
+   coexisteraient et PostgreSQL refuserait de choisir
+   (« function public.presence(...) is not unique »). On retire l'ancienne. */
+drop function if exists public.presence(uuid, uuid, boolean);
+
+create or replace function public.presence(p_jeton uuid, p_projet uuid, p_modifie boolean default false, p_execution jsonb default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare el public.eleves; pr public.projets;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  select * into pr from public.projets where id = p_projet;
+  if pr.id is null then raise exception 'PROJET_INTROUVABLE'; end if;
+  if not exists (select 1 from public.projet_membres where projet_id = p_projet and eleve_id = el.id)
+    then raise exception 'NON_MEMBRE'; end if;
+
+  insert into public.presences(projet_id, eleve_id, prenom, modifie, execution, vu)
+    values (p_projet, el.id, el.prenom, coalesce(p_modifie, false), p_execution, now())
+    on conflict (projet_id, eleve_id) do update
+      set modifie = excluded.modifie, vu = now(), prenom = excluded.prenom,
+          execution = coalesce(excluded.execution, public.presences.execution);
+
+  delete from public.presences where vu < now() - interval '20 seconds';
+
+  return jsonb_build_object(
+    'version', pr.version,
+    'modifie_par', (select prenom from public.eleves where id = pr.modifie_par),
+    'autres', coalesce((select jsonb_agg(jsonb_build_object('prenom', p.prenom, 'modifie', p.modifie) order by p.prenom)
+       from public.presences p where p.projet_id = p_projet and p.eleve_id <> el.id), '[]'::jsonb),
+    /* La plus récente demande d'exécution d'un camarade, si elle a moins de
+       10 s : au-delà, l'animation serait déjà finie et la rejouer n'aurait
+       aucun sens. */
+    'execution', (select p.execution from public.presences p
+       where p.projet_id = p_projet and p.eleve_id <> el.id and p.execution is not null
+         and (p.execution ->> 'at')::timestamptz > now() - interval '10 seconds'
+       order by (p.execution ->> 'at')::timestamptz desc limit 1));
+end $$;
+
+grant execute on function public.presence(uuid, uuid, boolean, jsonb) to anon;

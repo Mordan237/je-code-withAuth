@@ -55,11 +55,11 @@
   function rendreListe() {
     const a = analyser(), L = el.querySelector('.tr-liste');
     const etiq = [];
-    if (!a.segs.length) etiq.push('<span class="badge">Aucun tracé</span>');
+    if (!a.segs.length) etiq.push('<span class="etiq">Aucun tracé</span>');
     else {
-      etiq.push('<span class="badge">' + (type === 'grille' ? 'Trajectoire sur grille' : 'Trajectoire libre') + '</span>');
-      etiq.push(a.bloques ? '<span class="badge rouge">Non réalisable : traverse un mur</span>' : '<span class="badge vert">Réalisable par le robot</span>');
-      if (a.approx) etiq.push('<span class="badge orange">Approximation nécessaire</span>');
+      etiq.push('<span class="etiq">' + (type === 'grille' ? 'Trajectoire sur grille' : 'Trajectoire libre') + '</span>');
+      etiq.push(a.bloques ? '<span class="etiq rouge">Non réalisable : traverse un mur</span>' : '<span class="etiq vert">Réalisable par le robot</span>');
+      if (a.approx) etiq.push('<span class="etiq orange">Approximation nécessaire</span>');
     }
     el.querySelector('.tr-etat').innerHTML = etiq.join('');
     L.innerHTML = a.instr.length ? a.instr.map((i, k) => {

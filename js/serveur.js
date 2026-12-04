@@ -96,6 +96,8 @@
       projetInviter: (j, id, eleves) => rpc('projet_inviter', { p_jeton: j, p_projet: id, p_eleves: eleves }),
       projetQuitter: (j, id) => rpc('projet_quitter', { p_jeton: j, p_projet: id }),
       /* Clavardage d'équipe. Toutes les règles sont au serveur ; ces appels ne font que les porter. */
+      presence: (j, id, modifie, execution) => rpc('presence', { p_jeton: j, p_projet: id, p_modifie: !!modifie, p_execution: execution || null }),
+      presencePartir: (j, id) => rpc('presence_partir', { p_jeton: j, p_projet: id }),
       chatLire: (j, id, depuis) => rpc('chat_lire', { p_jeton: j, p_projet: id, p_depuis: depuis || 0 }),
       chatEnvoyer: (j, id, texte) => rpc('chat_envoyer', { p_jeton: j, p_projet: id, p_texte: texte }),
       chatSignaler: (j, msg) => rpc('chat_signaler', { p_jeton: j, p_message: msg }),
@@ -245,6 +247,25 @@
       async projetQuitter(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); if (p.proprietaire === e.id) b.projets = b.projets.filter(x => x.id !== id); else p.membres = p.membres.filter(x => x !== e.id); sauver(b); return { ok: true }; },
       /* --- Clavardage : le moteur de démonstration applique EXACTEMENT les mêmes
          règles que le serveur, sinon essayer sans compte ne prouverait rien. --- */
+      async presence(j, id, modifie, execution) {
+        const b = base(); const e = eleveJeton(b, j); membreDe(b, e, id);
+        b.presences = (b.presences || []).filter(x => Date.now() - x.vu < 20000);
+        const moi = b.presences.find(x => x.projet === id && x.eleve === e.id);
+        if (moi) { moi.modifie = !!modifie; moi.vu = Date.now(); if (execution) moi.execution = execution; }
+        else b.presences.push({ projet: id, eleve: e.id, prenom: e.prenom, modifie: !!modifie, execution: execution || null, vu: Date.now() });
+        sauver(b);
+        const p = (b.projets || []).find(x => x.id === id) || {};
+        const autres = b.presences.filter(x => x.projet === id && x.eleve !== e.id);
+        const ex = autres.map(x => x.execution).filter(x => x && Date.now() - new Date(x.at).getTime() < 10000)
+          .sort((a, c) => new Date(c.at) - new Date(a.at))[0] || null;
+        return attendre({ version: p.version, modifie_par: prenomDe(b, p.modifie_par),
+          autres: autres.map(x => ({ prenom: x.prenom, modifie: x.modifie })), execution: ex });
+      },
+      async presencePartir(j, id) {
+        const b = base(); const e = eleveJeton(b, j);
+        b.presences = (b.presences || []).filter(x => !(x.projet === id && x.eleve === e.id)); sauver(b);
+        return { ok: true };
+      },
       async chatLire(j, id, depuis) { const b = base(); const e = eleveJeton(b, j); membreDe(b, e, id); purge(b);
         return attendre({ etat: chatEtat(b, id), messages: (b.messages || []).filter(m => m.projet_id === id && m.id > (depuis || 0))
           .map(m => ({ id: m.id, prenom: m.prenom, texte: m.texte, moi: m.eleve_id === e.id, enseignant: !!m.enseignant, signale: m.signale, cree: m.cree })) }); },

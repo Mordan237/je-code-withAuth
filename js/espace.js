@@ -206,7 +206,9 @@
   }
   async function deconnexionEleve() {
     if (JC.Visite) JC.Visite.arreter();
-    await envoyerProjet(true, true).catch(() => { }); arreterSuivi(); projet = null;
+    await envoyerProjet(true, true).catch(() => { });
+    if (projet) S().presencePartir(J(), projet.id).catch(() => { });
+    arreterSuivi(); projet = null;
     await S().fermerSessionEleve(); reprise.eleve = null; JC.Defis.externe = null; JC.app.restreindre(null);
     role.type = null; document.body.classList.remove('mode-eleve');
     majPuce(); etape('code', { code: S().codeClasse() });
@@ -248,6 +250,8 @@
      après une courte pause ; un contrôle de version prévient si un camarade a modifié entre-temps. */
   let projet = null, suivi = null, envoiMinuterie = null, derniereSig = '', branche = false, progsOrig = null;
   const J = () => S().jeton();
+  let baseContenu = null;   /* contenu au dernier accord avec le serveur */
+  let maDemande = null, derniereExecution = null;
   const contenuDe = c => { const x = JC.copie(c); delete x.serveur; delete x.id; delete x.meta; return x; };
   const signature = c => { try { return JSON.stringify([c.modes, c.modeActif, c.monde, c.robot, c.nom]); } catch (_) { return ''; } };
   const apercuDe = c => { try { if (c.modeActif === 'microbit') return JC.ModeMicrobit.texte(c.modes && c.modes.microbit); return c.programme ? JC.IR.versTexte(c.programme) : ''; } catch (_) { return ''; } };
@@ -263,7 +267,7 @@
     const b = $('#btnProgs'); progsOrig = b.onclick;
     b.onclick = () => role.type === 'eleve' ? ouvrirMonEspace() : progsOrig && progsOrig();
     addEventListener('online', () => { if (projet) envoyerProjet(false); });
-    addEventListener('beforeunload', () => { if (projet) envoyerProjet(true); });
+    addEventListener('beforeunload', () => { if (projet) { envoyerProjet(true); S().presencePartir(J(), projet.id).catch(() => { }); } });
   }
   async function ouvrirProjetDeDepart() {
     let liste = [];
@@ -285,6 +289,9 @@
     derniereSig = signature(p);
     await JC.app.nouveauProgramme(p);
     derniereSig = signature(JC.app.courant());
+    /* Ce que mon camarade et moi avons en commun à cet instant : c'est la
+       référence qui permettra de distinguer SON changement du MIEN. */
+    baseContenu = contenuDe(JC.app.courant());
     try { localStorage.setItem('jecode.dernierProjet.' + role.eleve.id, r.id); } catch (_) { }
     etat('Enregistré dans la classe');
     demarrerSuivi();
@@ -321,18 +328,68 @@
     let r;
     try { r = await S().projetEnregistrer(J(), projet.id, contenuDe(c), apercuDe(c), projet.version, false); }
     catch (x) { const e = S().erreur(x); etat(e.code === 'RESEAU' ? 'Hors ligne : sera envoyé plus tard' : 'Non envoyé'); if (e.code !== 'RESEAU') JC.app.toast(e.message); return; }
-    if (r.conflit) { if (!sortie) conflit(r); return; }   /* à la déconnexion, on ne bloque pas l'élève */
-    projet.version = r.version; c.serveur.version = r.version; derniereSig = sig; etat('Enregistré dans la classe');
+    if (r.conflit) { if (!sortie) await fusionnerAvecLeServeur(r); return; }   /* à la déconnexion, on ne bloque pas l'élève */
+    projet.version = r.version; c.serveur.version = r.version; derniereSig = sig; baseContenu = contenuDe(c); etat('Enregistré dans la classe');
   }
-  function conflit(r) {
+  /* Avant de demander quoi que ce soit à l'élève, on essaie de réconcilier.
+     Neuf fois sur dix les deux ont touché des choses différentes et il n'y a
+     rien à demander : le travail des deux est gardé. */
+  async function fusionnerAvecLeServeur(r) {
+    const c = JC.app.courant();
+    let sien;
+    try { const o = await S().projetOuvrir(J(), projet.id); sien = o.contenu || {}; projet.version = o.version; }
+    catch (_) { return conflit(r); }
+    if (!baseContenu) return conflit(r);
+    const f = JC.Fusion.fusionner(baseContenu, contenuDe(c), sien);
+    if (f.conflits.length) return conflit(r, f, sien);
+    await appliquer(f.contenu, 'Fusionné avec le travail de ' + (r.modifie_par || 'ton camarade') + '.');
+  }
+  /* Charge un contenu fusionné dans l'application, puis l'enregistre comme
+     version faisant foi. `forcer` est légitime ici : on vient d'intégrer la
+     version du serveur, on ne l'écrase pas, on la complète. */
+  async function appliquer(contenu, message) {
+    const c = JC.app.courant();
+    const p = Object.assign(JC.copie(c), contenu, { id: c.id, nom: contenu.nom || c.nom, serveur: { id: projet.id, version: projet.version } });
+    await JC.app.nouveauProgramme(p);
+    const n = JC.app.courant();
+    try {
+      const w = await S().projetEnregistrer(J(), projet.id, contenuDe(n), apercuDe(n), projet.version, true);
+      projet.version = w.version; n.serveur.version = w.version;
+      derniereSig = signature(n); baseContenu = contenuDe(n);
+      etat('Enregistré dans la classe');
+      if (message) JC.app.toast(message);
+    } catch (x) { JC.app.toast(S().erreur(x).message); }
+  }
+  let conflitEnCours = null;
+  function conflit(r, f, sien) {
     etat('À vérifier');
-    JC.app.message('Projet modifié par ' + esc(r.modifie_par || 'un camarade'),
-      '<p><b>' + esc(r.modifie_par || 'Un camarade') + '</b> a aussi modifié ce projet pendant que tu travaillais.</p><p>Que veux-tu faire ?</p>' +
-      '<div class="dlg-barre"><button type="button" class="go" onclick="JC.Espace._conflit(\'charger\')">Voir sa version</button><button type="button" onclick="JC.Espace._conflit(\'garder\')">Garder la mienne</button></div>' +
-      '<p class="petit">« Garder la mienne » remplace sa version par la tienne. Parlez-vous avant de choisir !</p>');
+    conflitEnCours = f ? { f, sien } : null;
+    const qui = esc(r.modifie_par || 'Un camarade');
+    if (!f) {
+      return JC.app.message('Projet modifié par ' + qui,
+        '<p><b>' + qui + '</b> a aussi modifié ce projet pendant que tu travaillais.</p><p>Que veux-tu faire ?</p>' +
+        '<div class="dlg-barre"><button type="button" class="go" onclick="JC.Espace._conflit(\'charger\')">Voir sa version</button><button type="button" onclick="JC.Espace._conflit(\'garder\')">Garder la mienne</button></div>' +
+        '<p class="petit">« Garder la mienne » remplace sa version par la tienne. Parlez-vous avant de choisir !</p>');
+    }
+    /* Fusion partielle : on ne demande que pour ce qui se contredit vraiment. */
+    const ou = JC.Fusion.decrire(f.conflits);
+    JC.app.message('Un désaccord avec ' + qui,
+      '<p>Le reste de votre travail a été rassemblé automatiquement. Il reste ' + (ou.length > 1 ? 'des endroits' : 'un endroit') + ' où vous avez changé la même chose :</p>' +
+      '<ul class="petit">' + ou.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<div class="dlg-barre"><button type="button" class="go" onclick="JC.Espace._conflit(\'mien\')">Garder le mien à ces endroits</button>' +
+      '<button type="button" onclick="JC.Espace._conflit(\'sien\')">Prendre le sien</button></div>' +
+      '<p class="petit">Dans les deux cas, tout ce que vous avez fait ailleurs est conservé. Parlez-vous avant de choisir !</p>');
   }
   async function resoudreConflit(choix) {
     $('#dlgMessage').close();
+    if (choix === 'mien' && conflitEnCours) { const f = conflitEnCours.f; conflitEnCours = null; return appliquer(f.contenu, 'Fusionné : ton choix a été gardé aux endroits en désaccord.'); }
+    if (choix === 'sien' && conflitEnCours) {
+      const { f, sien } = conflitEnCours; conflitEnCours = null;
+      /* Même fusion, mais en inversant les deux côtés : ce qui se contredit
+         prend la valeur du camarade, le reste est identique. */
+      const inverse = JC.Fusion.fusionner(baseContenu, sien, contenuDe(JC.app.courant()));
+      return appliquer(inverse.contenu, 'Fusionné : la version de ton camarade a été gardée aux endroits en désaccord.');
+    }
     if (choix === 'charger') { derniereSig = ''; return ouvrirProjet(projet.id, true); }
     const c = JC.app.courant();
     try { const r = await S().projetEnregistrer(J(), projet.id, contenuDe(c), apercuDe(c), projet.version, true); projet.version = r.version; c.serveur.version = r.version; derniereSig = signature(c); etat('Enregistré dans la classe'); }
@@ -357,7 +414,19 @@
     cadenceSuivi();
     if (!projet || document.hidden || JC.Moteur.etat !== 'arret') return;
     const c = JC.app.courant(); if (!c || !c.serveur || c.serveur.id !== projet.id) return;
-    let v; try { v = await S().projetVersion(J(), projet.id); } catch (_) { return; }
+    /* Un seul aller-retour : je signale ma présence ET j'apprends la version.
+       « Je modifie » est vrai tant que ma dernière frappe date de moins de 6 s. */
+    const jeModifie = Date.now() - derniereActivite < 6000 && signature(c) !== derniereSig;
+    const ex = maDemande; maDemande = null;
+    let v;
+    try { v = await S().presence(J(), projet.id, jeModifie, ex); }
+    catch (_) { try { v = await S().projetVersion(J(), projet.id); } catch (_) { return; } }
+    if (v.autres) JC.bus.emit('presence', { autres: v.autres });
+    /* Une demande d'exécution d'un camarade : on ne la rejoue qu'une fois. */
+    if (v.execution && v.execution.id && v.execution.id !== derniereExecution) {
+      derniereExecution = v.execution.id;
+      JC.bus.emit('execution-camarade', v.execution);
+    }
     if (v.version <= projet.version) return;
     derniereActivite = Date.now(); cadenceSuivi();
     JC.app.collecter();
@@ -373,6 +442,14 @@
     document.addEventListener('visibilitychange', auRetour);
     addEventListener('focus', auRetour);
   }
+  /* Quand J'APPUIE sur Exécuter : on prévient tout de suite plutôt que
+     d'attendre le prochain battement, pour que l'écart reste court. */
+  JC.bus.on('demande-execution', () => {
+    if (!projet) return;
+    maDemande = { id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7), at: new Date().toISOString() };
+    derniereExecution = maDemande.id;   /* ne pas se rejouer soi-même */
+    verifierVersion();
+  });
   function auRetour() { if (projet && !document.hidden) { derniereActivite = Date.now(); cadenceSuivi(); verifierVersion(); } }
   function arreterSuivi() {
     clearInterval(suivi); suivi = null; cadenceActuelle = 0;
@@ -734,6 +811,30 @@
     JC.Chat.basculer(true);
     barreChatEnseignant(p);
   }
+  /* L'historique d'une équipe, dans un fichier que l'enseignant peut garder,
+     imprimer ou joindre à un signalement. Les messages s'effaçant au bout de
+     sept jours, c'est le seul moyen d'en conserver une trace. */
+  async function exporterChat(p) {
+    try {
+      const r = await S().chatEnsLire(p.id, 0);
+      const M = r.messages || [];
+      if (!M.length) return JC.app.toast('Aucun message à exporter pour cette équipe.');
+      const lignes = ['Je Code — clavardage d\'équipe',
+        'Classe : ' + ens.classe.nom, 'Projet : ' + p.titre,
+        'Exporté le ' + new Date().toLocaleString('fr-CA', { dateStyle: 'long', timeStyle: 'short' }),
+        'Messages : ' + M.length, ''];
+      for (const m of M) {
+        lignes.push('[' + new Date(m.cree).toLocaleString('fr-CA', { dateStyle: 'short', timeStyle: 'medium' }) + '] '
+          + m.prenom + (m.enseignant ? ' (enseignant)' : '') + (m.signale ? ' [SIGNALÉ]' : '') + ' : ' + m.texte);
+      }
+      lignes.push('', 'Les messages de plus de sept jours ont déjà été effacés, sauf un signalement non traité.');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lignes.join('\n')], { type: 'text/plain;charset=utf-8' }));
+      a.download = 'Clavardage — ' + ens.classe.nom + ' — ' + p.titre.replace(/[\\/:*?"<>|]/g, '-') + '.txt';
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      JC.app.toast(M.length + ' message(s) exporté(s).');
+    } catch (x) { JC.app.toast(S().erreur(x).message); }
+  }
   function barreChatEnseignant(p) {
     const pan = document.querySelector('#chatPan'); if (!pan) return;
     let b = pan.querySelector('.chat-ens-barre');
@@ -741,7 +842,9 @@
     const ferme = !!JC.Chat.etat().equipe_fermee;
     b.innerHTML = '<button type="button" class="' + (ferme ? 'go' : 'danger') + '" data-chatbascule="' + esc(p.id) + '">' +
       (ferme ? 'Rouvrir le clavardage de cette équipe' : 'Fermer le clavardage de cette équipe') + '</button>' +
+      '<button type="button" data-chatexport="' + esc(p.id) + '">Exporter la conversation</button>' +
       '<p class="petit">' + (ferme ? 'Les élèves ne peuvent plus écrire. Vous, oui.' : 'Vous lisez tout ce que cette équipe s\'écrit.') + '</p>';
+    b.querySelector('[data-chatexport]').onclick = () => exporterChat(p);
     b.querySelector('[data-chatbascule]').onclick = async () => {
       try { await S().chatFermer(p.id, !ferme); await JC.Chat.rafraichir(); barreChatEnseignant(p); JC.app.toast(ferme ? 'Clavardage rouvert.' : 'Clavardage fermé pour cette équipe.'); }
       catch (x) { JC.app.toast(S().erreur(x).message); }

@@ -53,6 +53,7 @@
     p.innerHTML =
       '<header class="chat-tete"><b id="chatTitre">Mon équipe</b>' +
       '<button type="button" id="chatFermerPan" class="ico" aria-label="Fermer le clavardage">✕</button></header>' +
+      '<p class="chat-presents" id="chatPresents" aria-live="polite"></p>' +
       '<div class="chat-liste" id="chatListe" role="log" aria-live="polite" aria-relevant="additions"></div>' +
       '<p class="chat-avis" id="chatAvis" hidden></p>' +
       '<form class="chat-form" id="chatForm">' +
@@ -196,6 +197,18 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('.chat-signaler');
     if (b) signaler(Number(b.dataset.msg));
+  });
+  /* Qui est là, et qui écrit en ce moment. C'est ce qui évite les conflits :
+     l'élève voit que son camarade travaille et attend, ou lui parle. */
+  JC.bus.on('presence', ({ autres }) => {
+    const z = $('#chatPresents'); if (!z) return;
+    if (!autres || !autres.length) { z.textContent = 'Tu es seul sur le projet en ce moment.'; return; }
+    const actifs = autres.filter(a => a.modifie).map(a => a.prenom);
+    const la = autres.map(a => a.prenom);
+    z.textContent = actifs.length
+      ? (actifs.length === 1 ? actifs[0] + ' modifie le programme…' : actifs.join(' et ') + ' modifient le programme…')
+      : la.join(', ') + (la.length > 1 ? ' sont là' : ' est là');
+    z.classList.toggle('chat-actif', !!actifs.length);
   });
   JC.bus.on('projet-ouvert', p => attacher(p, 'eleve'));
   JC.bus.on('eleve-deconnecte', detacher);
