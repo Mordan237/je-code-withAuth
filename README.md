@@ -155,6 +155,57 @@ minuterie, jamais présentées comme mesurées quand elles ne le sont pas.
 Test : `o_t34.py` écrit dans un faux GATT et compare les octets produits au
 protocole relevé.
 
+## 2 septdecies. Version 2.8 — clavardage d'équipe
+
+Les élèves d'un même projet collaboratif se parlent pendant qu'ils travaillent.
+`js/chat.js`, `css/app.css` (v2.8), et la section « Version 3 » de
+`serveur/schema.sql`.
+
+**Toutes les règles sont au serveur.** L'interface ne fait que les refléter.
+Un élève qui contournerait la page se heurte aux mêmes refus :
+
+    NON_MEMBRE          pas dans l'équipe
+    CHAT_FERME          fermé pour la classe, ou pour cette équipe
+    MOT_BLOQUE          liste de base + mots propres à la classe
+    TROP_VITE           un message par 1,5 s
+    MESSAGE_VIDE / MESSAGE_TROP_LONG   300 caractères
+    SIGNALEMENT_IMPOSSIBLE             pas son propre message
+
+Le filtre compare par MOT ENTIER sur un texte normalisé (minuscules, sans
+accents, sans ponctuation) : « IDIÔT » et « ta---gueule » sont refusés,
+« je connais » passe, bien qu'il contienne « con ».
+
+**Conservation : sept jours.** `chat_purge()` tourne au début de chaque lecture.
+Une exception : un message signalé que l'enseignant n'a pas encore classé est
+gardé au-delà, sinon il disparaîtrait avant qu'il l'ait vu. Dès qu'il le classe,
+il repart à la purge suivante.
+
+**Ce que l'enseignant contrôle.** Un réglage de classe (`parametres.chat`),
+une fermeture par équipe (`projets.chat_ferme`), sa propre liste de mots
+refusés, et la lecture de tout. Il écrit même dans un clavardage fermé : c'est
+ainsi qu'il explique pourquoi il l'a fermé. Un autre enseignant reçoit
+`ACCES_REFUSE` sur chacune des fonctions.
+
+**Vérification.** Le schéma a été exécuté sur un vrai PostgreSQL 16 et 25 cas
+ont été joués, y compris les contournements. Côté interface, `o_t35.py`
+(parcours complet) et `o_t36.py` (panneau, pastille, refus affiché, vue
+enseignante).
+
+Trois défauts corrigés en cours de route, qui se reproduiraient ailleurs :
+- `MOT_BLOQUE` contient `BLOQUE`, un code déjà pris : la traduction des erreurs
+  prenait le premier code trouvé et annonçait « compte bloqué ». Elle cherche
+  maintenant du plus long au plus court ;
+- le message de refus était effacé par l'actualisation automatique trois
+  secondes plus tard ; il reste affiché jusqu'à ce que l'élève retouche
+  son texte ;
+- deux lectures lancées en même temps repartaient du même point et ajoutaient
+  deux fois les mêmes messages ; les lectures sont sérialisées.
+
+**Ce qui n'est pas garanti.** Le filtre de mots arrête les insultes les plus
+courantes, pas l'ingéniosité d'un enfant de dix ans. C'est un garde-fou qui
+réduit le bruit ; la surveillance reste humaine. La conservation de sept jours
+est à valider avec les règles du CECCE.
+
 ## 2 terdecies. Version 2.4 : micro:bit (MakeCode intégré) et Sphero SPRK
 
 - **Choisir le matériel** : la fenêtre du robot devient « Choisir le matériel », avec deux familles : *Robots* (programmés dans Je Code) et *Cartes programmables* (micro:bit ; Arduino à venir). Le matériel est rattaché au projet.

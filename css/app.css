@@ -1123,3 +1123,43 @@ details.boutons-sim summary:active::before{filter:blur(1px)}
   .jc-conf-rond{animation-duration:1.4s}
   .jc-sort,button.jc-sort[aria-busy=true]{transition:none}
 }
+
+/* =====================================================================
+   v2.8 — Clavardage d'équipe (js/chat.js)
+   Un panneau à droite, jamais une fenêtre modale : l'élève continue de voir
+   son programme pendant qu'il écrit à son équipe.
+   ===================================================================== */
+.chat-btn{position:relative}
+.chat-pastille{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;
+  display:grid;place-items:center;border-radius:9px;background:var(--rouge);color:#fff;
+  font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.chat-pan{position:fixed;right:0;top:0;bottom:0;width:min(330px,92vw);z-index:70;
+  display:flex;flex-direction:column;background:var(--surface);border-inline-start:1px solid var(--ligne);
+  box-shadow:-6px 0 24px rgba(15,23,42,.1)}
+.chat-tete{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 8px 10px 14px;border-bottom:1px solid var(--ligne);font-size:var(--t-titre)}
+.chat-liste{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:9px}
+.chat-vide{margin:auto;text-align:center;max-width:24ch;text-wrap:balance}
+.chat-msg{max-width:88%;padding:7px 10px;border-radius:12px;background:var(--surface2);align-self:flex-start}
+.chat-msg b{display:block;font-size:var(--t-meta);color:var(--doux)}
+.chat-msg p{margin:2px 0 0;font-size:var(--t-petit);overflow-wrap:anywhere}
+.chat-msg.chat-moi{align-self:flex-end;background:var(--bleu-pale)}
+.chat-msg.chat-ens{align-self:stretch;max-width:100%;background:var(--surface2);border:1px solid var(--ligne)}
+.chat-sig{margin-inline-start:6px;font-size:var(--t-meta);color:var(--rouge);font-weight:700}
+.chat-signaler{margin-top:4px;padding:2px 6px;font-size:var(--t-meta);background:none;border:0;
+  color:var(--doux);text-decoration:underline;cursor:pointer}
+.chat-signaler:hover{color:var(--rouge)}
+.chat-avis{margin:0;padding:8px 12px;font-size:var(--t-petit);color:var(--rouge);background:var(--surface2);border-top:1px solid var(--ligne)}
+.chat-form{display:flex;gap:6px;padding:10px;border-top:1px solid var(--ligne)}
+.chat-form input{flex:1;min-width:0}
+/* Le panneau pousse l'espace de travail au lieu de le recouvrir, sur grand écran. */
+@media (min-width:1100px){ body.chat-ouvert .app{margin-inline-end:min(330px,92vw)} }
+@media (max-width:600px){ .chat-pan{width:100%;top:0;z-index:60} }
+@media (prefers-reduced-motion:reduce){ .chat-pan{box-shadow:none} }
+.chat-ens-barre{padding:9px 12px;border-bottom:1px solid var(--ligne);background:var(--surface2)}
+.chat-ens-barre button{width:100%}
+.chat-ens-barre p{margin:6px 0 0}
+.ee-signales{margin:0 0 16px;padding:12px;border:1px solid var(--rouge);border-radius:12px;background:var(--surface2)}
+.ee-signales h3{margin:0 0 10px;font-size:var(--t-titre);color:var(--rouge)}
+.ee-signales article{padding:9px 0;border-top:1px solid var(--ligne)}
+.ee-signales blockquote{margin:5px 0 7px;padding:7px 10px;border-radius:9px;background:var(--surface);font-size:var(--t-petit);overflow-wrap:anywhere}

@@ -448,6 +448,7 @@ declare pr public.projets;
 begin
   pr := public.projet_du_membre(p_jeton, p_projet);
   return jsonb_build_object('id', pr.id, 'titre', pr.titre, 'statut', pr.statut, 'contenu', pr.contenu, 'version', pr.version,
+    'equipe', (select count(*) from public.projet_membres where projet_id = pr.id),
     'modifie_par', (select prenom from public.eleves where id = pr.modifie_par), 'mis_a_jour', pr.mis_a_jour);
 end $$;
 
@@ -566,3 +567,248 @@ revoke all on function public.choisir_emoji(uuid, text), public.camarades(uuid),
 grant execute on function public.choisir_emoji(uuid, text), public.camarades(uuid), public.mes_projets(uuid), public.projet_ouvrir(uuid, uuid),
   public.projet_version(uuid, uuid), public.projet_creer(uuid, text, jsonb, text), public.projet_enregistrer(uuid, uuid, jsonb, text, int, boolean),
   public.projet_modifier(uuid, uuid, text, text), public.projet_inviter(uuid, uuid, uuid[]), public.projet_quitter(uuid, uuid) to anon, authenticated;
+
+-- =====================================================================
+-- Version 3 : clavardage d'équipe
+-- Les élèves d'un même projet collaboratif se parlent pendant qu'ils
+-- travaillent. L'enseignant lit tout, participe, et ferme le clavardage
+-- d'une équipe ou de toute la classe.
+-- Les règles sont tenues ICI, au serveur : l'interface ne fait que les
+-- refléter. Un élève qui contournerait la page se heurte aux mêmes refus.
+-- =====================================================================
+
+alter table public.projets add column if not exists chat_ferme boolean not null default false;
+
+create table if not exists public.messages (
+  id bigint generated always as identity primary key,
+  projet_id uuid not null references public.projets(id) on delete cascade,
+  classe_id uuid not null references public.classes(id) on delete cascade,
+  eleve_id uuid references public.eleves(id) on delete set null,
+  enseignant_id uuid references public.enseignants(id) on delete set null,
+  prenom text not null,            -- figé : le message reste lisible même si l'élève quitte la classe
+  texte text not null check (length(texte) between 1 and 300),
+  signale boolean not null default false,
+  signale_par uuid references public.eleves(id) on delete set null,
+  traite boolean not null default false,   -- l'enseignant a vu le signalement
+  cree timestamptz not null default now(),
+  -- un message vient d'un élève OU d'un enseignant, jamais des deux ni d'aucun
+  constraint messages_un_auteur check (num_nonnulls(eleve_id, enseignant_id) = 1)
+);
+create index if not exists messages_projet on public.messages(projet_id, id);
+create index if not exists messages_purge on public.messages(cree) where not signale;
+create index if not exists messages_signales on public.messages(classe_id) where signale and not traite;
+
+-- Mots refusés. classe_id nul = liste de base, commune à toutes les classes.
+create table if not exists public.mots_bloques (
+  classe_id uuid references public.classes(id) on delete cascade,
+  mot text not null check (length(mot) between 2 and 40)
+);
+create unique index if not exists mots_bloques_cle on public.mots_bloques(classe_id, mot) nulls not distinct;
+
+alter table public.messages enable row level security;
+alter table public.mots_bloques enable row level security;
+revoke all on public.messages, public.mots_bloques from anon, authenticated;
+
+-- ---------- Normalisation : minuscules, sans accents, sans ponctuation ----------
+-- Sert à comparer « Idiot! », « idïot » et « i d i o t » au même mot.
+create or replace function public.normaliser(p text) returns text
+language sql immutable set search_path = public as $$
+  select regexp_replace(
+           regexp_replace(
+             translate(lower(coalesce(p, '')),
+               'àáâãäåçèéêëìíîïñòóôõöùúûüýÿœæ',
+               'aaaaaaceeeeiiiinooooouuuuyyoa'),
+             '[^a-z0-9]+', ' ', 'g'),
+           '\s+', ' ', 'g')
+$$;
+
+-- Le mot est-il refusé dans cette classe ? Comparaison par mot entier.
+create or replace function public.texte_refuse(p_classe uuid, p_texte text) returns text
+language sql stable security definer set search_path = public as $$
+  select m.mot from public.mots_bloques m
+   where (m.classe_id is null or m.classe_id = p_classe)
+     and (' ' || public.normaliser(p_texte) || ' ') like ('% ' || m.mot || ' %')
+   limit 1
+$$;
+
+-- Liste de base : insultes courantes d'élèves. L'enseignant complète pour sa classe.
+insert into public.mots_bloques(classe_id, mot) values
+  (null,'idiot'),(null,'idiote'),(null,'imbecile'),(null,'stupide'),(null,'debile'),
+  (null,'nul'),(null,'nulle'),(null,'bete'),(null,'laid'),(null,'laide'),(null,'moche'),
+  (null,'gros'),(null,'grosse'),(null,'ferme ta gueule'),(null,'ta gueule'),(null,'merde'),
+  (null,'con'),(null,'conne'),(null,'salaud'),(null,'salope'),(null,'crétin'),(null,'cretin'),
+  (null,'tais toi'),(null,'je te deteste'),(null,'personne t aime')
+on conflict do nothing;
+
+-- ---------- Purge : sept jours, sauf un signalement non traité ----------
+create or replace function public.chat_purge() returns void
+language sql security definer set search_path = public as $$
+  delete from public.messages
+   where cree < now() - interval '7 days'
+     and not (signale and not traite);
+$$;
+
+-- ---------- Le clavardage est-il ouvert pour ce projet ? ----------
+create or replace function public.chat_etat(p_projet uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare pr public.projets; c public.classes;
+begin
+  select * into pr from public.projets where id = p_projet;
+  if pr.id is null then raise exception 'PROJET_INTROUVABLE'; end if;
+  select * into c from public.classes where id = pr.classe_id;
+  return jsonb_build_object(
+    'ouvert', coalesce((c.parametres ->> 'collaboration')::boolean, false)
+              and coalesce((c.parametres ->> 'chat')::boolean, false)
+              and not pr.chat_ferme,
+    'classe_ouverte', coalesce((c.parametres ->> 'chat')::boolean, false),
+    'equipe_fermee', pr.chat_ferme);
+end $$;
+
+-- ---------- Élève : lire ----------
+create or replace function public.chat_lire(p_jeton uuid, p_projet uuid, p_depuis bigint default 0)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare el public.eleves; etat jsonb;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  if not exists (select 1 from public.projet_membres where projet_id = p_projet and eleve_id = el.id)
+    then raise exception 'NON_MEMBRE'; end if;
+  perform public.chat_purge();
+  etat := public.chat_etat(p_projet);
+  return jsonb_build_object('etat', etat, 'messages', coalesce((
+    select jsonb_agg(jsonb_build_object('id', m.id, 'prenom', m.prenom, 'texte', m.texte,
+             'moi', m.eleve_id = el.id, 'enseignant', m.enseignant_id is not null,
+             'signale', m.signale, 'cree', m.cree) order by m.id)
+      from public.messages m where m.projet_id = p_projet and m.id > coalesce(p_depuis, 0)), '[]'::jsonb));
+end $$;
+
+-- ---------- Élève : écrire ----------
+create or replace function public.chat_envoyer(p_jeton uuid, p_projet uuid, p_texte text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare el public.eleves; pr public.projets; mot text; t text; dernier timestamptz;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  select * into pr from public.projets where id = p_projet;
+  if not exists (select 1 from public.projet_membres where projet_id = p_projet and eleve_id = el.id)
+    then raise exception 'NON_MEMBRE'; end if;
+  if not (public.chat_etat(p_projet) ->> 'ouvert')::boolean then raise exception 'CHAT_FERME'; end if;
+
+  t := btrim(coalesce(p_texte, ''));
+  if length(t) = 0 then raise exception 'MESSAGE_VIDE'; end if;
+  if length(t) > 300 then raise exception 'MESSAGE_TROP_LONG'; end if;
+
+  -- Anti-inondation : un message à la fois, pas dix d'affilée.
+  select max(cree) into dernier from public.messages where projet_id = p_projet and eleve_id = el.id;
+  if dernier is not null and dernier > now() - interval '1.5 seconds' then raise exception 'TROP_VITE'; end if;
+
+  mot := public.texte_refuse(pr.classe_id, t);
+  if mot is not null then raise exception 'MOT_BLOQUE'; end if;
+
+  insert into public.messages(projet_id, classe_id, eleve_id, prenom, texte)
+    values (p_projet, pr.classe_id, el.id, el.prenom, t);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- Élève : signaler un message ----------
+create or replace function public.chat_signaler(p_jeton uuid, p_message bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare el public.eleves; n int;
+begin
+  el := public.eleve_du_jeton(p_jeton);
+  update public.messages m set signale = true, signale_par = el.id, traite = false
+   where m.id = p_message and m.eleve_id is distinct from el.id
+     and exists (select 1 from public.projet_membres pm where pm.projet_id = m.projet_id and pm.eleve_id = el.id);
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'SIGNALEMENT_IMPOSSIBLE'; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- Enseignant ----------
+create or replace function public.chat_ens_lire(p_projet uuid, p_depuis bigint default 0) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare pr public.projets;
+begin
+  select * into pr from public.projets where id = p_projet;
+  if pr.id is null or pr.classe_id not in (select public.mes_classes()) then raise exception 'ACCES_REFUSE'; end if;
+  perform public.chat_purge();
+  return jsonb_build_object('etat', public.chat_etat(p_projet), 'messages', coalesce((
+    select jsonb_agg(jsonb_build_object('id', m.id, 'prenom', m.prenom, 'texte', m.texte,
+             'enseignant', m.enseignant_id is not null, 'signale', m.signale, 'traite', m.traite,
+             'cree', m.cree) order by m.id)
+      from public.messages m where m.projet_id = p_projet and m.id > coalesce(p_depuis, 0)), '[]'::jsonb));
+end $$;
+
+create or replace function public.chat_ens_envoyer(p_projet uuid, p_texte text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare pr public.projets; ens public.enseignants; t text;
+begin
+  select * into pr from public.projets where id = p_projet;
+  if pr.id is null or pr.classe_id not in (select public.mes_classes()) then raise exception 'ACCES_REFUSE'; end if;
+  select * into ens from public.enseignants where id = auth.uid();
+  t := btrim(coalesce(p_texte, ''));
+  if length(t) = 0 then raise exception 'MESSAGE_VIDE'; end if;
+  if length(t) > 300 then raise exception 'MESSAGE_TROP_LONG'; end if;
+  -- L'enseignant écrit même dans un clavardage fermé : c'est ainsi qu'il explique pourquoi.
+  insert into public.messages(projet_id, classe_id, enseignant_id, prenom, texte)
+    values (p_projet, pr.classe_id, ens.id, coalesce(nullif(btrim(ens.nom), ''), 'Enseignant'), t);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.chat_fermer(p_projet uuid, p_ferme boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare pr public.projets;
+begin
+  select * into pr from public.projets where id = p_projet;
+  if pr.id is null or pr.classe_id not in (select public.mes_classes()) then raise exception 'ACCES_REFUSE'; end if;
+  update public.projets set chat_ferme = coalesce(p_ferme, true) where id = p_projet;
+  return public.chat_etat(p_projet);
+end $$;
+
+-- Les signalements en attente, pour l'espace enseignant.
+create or replace function public.chat_signales(p_classe uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_classe not in (select public.mes_classes()) then raise exception 'ACCES_REFUSE'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'projet', m.projet_id,
+      'titre', (select titre from public.projets where id = m.projet_id),
+      'prenom', m.prenom, 'texte', m.texte, 'cree', m.cree,
+      'par', (select prenom from public.eleves where id = m.signale_par)) order by m.cree desc)
+    from public.messages m where m.classe_id = p_classe and m.signale and not m.traite), '[]'::jsonb);
+end $$;
+
+create or replace function public.chat_traiter(p_message bigint, p_effacer boolean default false) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare cl uuid;
+begin
+  select classe_id into cl from public.messages where id = p_message;
+  if cl is null or cl not in (select public.mes_classes()) then raise exception 'ACCES_REFUSE'; end if;
+  if coalesce(p_effacer, false) then delete from public.messages where id = p_message;
+  else update public.messages set traite = true where id = p_message; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Mots refusés propres à la classe.
+create or replace function public.mots_classe(p_classe uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_classe not in (select public.mes_classes()) then raise exception 'ACCES_REFUSE'; end if;
+  return coalesce((select jsonb_agg(mot order by mot) from public.mots_bloques where classe_id = p_classe), '[]'::jsonb);
+end $$;
+
+create or replace function public.mots_modifier(p_classe uuid, p_mot text, p_ajouter boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m text;
+begin
+  if p_classe not in (select public.mes_classes()) then raise exception 'ACCES_REFUSE'; end if;
+  m := public.normaliser(p_mot);
+  if length(m) < 2 then raise exception 'MOT_TROP_COURT'; end if;
+  if coalesce(p_ajouter, true) then
+    insert into public.mots_bloques(classe_id, mot) values (p_classe, m) on conflict do nothing;
+  else delete from public.mots_bloques where classe_id = p_classe and mot = m; end if;
+  return public.mots_classe(p_classe);
+end $$;
+
+grant execute on function public.chat_lire(uuid, uuid, bigint), public.chat_envoyer(uuid, uuid, text),
+  public.chat_signaler(uuid, bigint) to anon;
+grant execute on function public.chat_ens_lire(uuid, bigint), public.chat_ens_envoyer(uuid, text),
+  public.chat_fermer(uuid, boolean), public.chat_signales(uuid), public.chat_traiter(bigint, boolean),
+  public.mots_classe(uuid), public.mots_modifier(uuid, text, boolean) to authenticated;

@@ -278,7 +278,9 @@
     const base = JC.Stockage.nouveau(r.titre, 'dash', role.eleve.niveau || 'avance', JC.mondeDepuisCarte('obstacles'));
     const p = Object.assign(base, r.contenu || {}, { id: 'srv-' + r.id, nom: r.titre, serveur: { id: r.id, version: r.version } });
     if (!p.modes) p.modes = {};
-    projet = { id: r.id, version: r.version, titre: r.titre, statut: r.statut };
+    projet = { id: r.id, version: r.version, titre: r.titre, statut: r.statut, equipe: r.equipe || 1 };
+    /* Le clavardage n'a de sens qu'à plusieurs : il s'attache ici, se détache ailleurs. */
+    JC.bus.emit('projet-ouvert', { id: r.id, titre: r.titre, equipe: r.equipe || 1 });
     derniereSig = signature(p);
     await JC.app.nouveauProgramme(p);
     derniereSig = signature(JC.app.courant());
@@ -509,7 +511,9 @@
     if (!ens.classe) { z.innerHTML = '<div class="ee-vide"><h2>Bienvenue !</h2><p>Créez votre première classe à gauche. Vous obtiendrez un code de classe à donner aux élèves.</p></div>'; return; }
     try {
       const id = ens.classe.id;
-      [ens.eleves, ens.planif, ens.resultats, ens.projets] = await Promise.all([S().eleves(id), S().planification(id), S().resultats(id), S().projetsClasse(id).catch(() => [])]);
+      [ens.eleves, ens.planif, ens.resultats, ens.projets, ens.mots, ens.signales] = await Promise.all([
+        S().eleves(id), S().planification(id), S().resultats(id), S().projetsClasse(id).catch(() => []),
+        S().motsClasse(id).catch(() => []), S().chatSignales(id).catch(() => [])]);
     } catch (x) { return JC.app.toast(S().erreur(x).message); }
     rendreClasse();
   }
@@ -615,7 +619,10 @@
           <option value="tous"${par.microbitLangages === 'tous' ? ' selected' : ''}>Blocs, JavaScript et Python, pour tous</option></select></label></fieldset>
       <fieldset class="exiges"><legend>Profil et travail en équipe</legend>
         <label class="coche"><input type="checkbox" id="erEmoji"${par.emojiModifiable !== false ? ' checked' : ''}> Les élèves peuvent changer leur emoji après le premier choix</label>
-        <label class="coche"><input type="checkbox" id="erCollab"${par.collaboration ? ' checked' : ''}> Les élèves peuvent inviter des camarades dans leurs projets</label></fieldset>
+        <label class="coche"><input type="checkbox" id="erCollab"${par.collaboration ? ' checked' : ''}> Les élèves peuvent inviter des camarades dans leurs projets</label>
+        <label class="coche"><input type="checkbox" id="erChat"${par.chat ? ' checked' : ''}> Les équipes peuvent clavarder pendant qu'elles travaillent</label>
+        <p class="petit">Vous lisez tous les messages dans l'onglet Projets, vous pouvez y répondre et fermer le clavardage d'une équipe. Les messages s'effacent au bout de sept jours, sauf un signalement que vous n'avez pas encore traité. Le filtre de mots bloque les insultes les plus courantes : c'est un garde-fou, pas une garantie.</p>
+        <label class="champ">Mots refusés dans votre classe, séparés par des virgules<input type="text" id="erMots" value="${esc((ens.mots || []).join(', '))}" placeholder="en plus de la liste de base"></label></fieldset>
       <p class="petit">Un élève ne voit jamais ces réglages. Pour un élève en particulier, utilisez « Modifier » dans l'onglet Élèves.</p>
       <div class="dlg-barre"><button class="go">Enregistrer</button></div></form>
       <div class="ee-danger"><h3>Fin d'année</h3><p class="petit">Archiver : les élèves ne peuvent plus se connecter, les résultats sont gardés. Supprimer : tout est effacé définitivement.</p>
@@ -669,14 +676,57 @@
   /* ----- Projets de la classe ----- */
   function vueProjets() {
     const P = ens.projets || [], nom = id => { const e = ens.eleves.find(x => x.id === id); return e ? visage(e) + ' ' + esc(e.prenom) : '—'; };
-    if (!P.length) return '<p class="petit">Aucun projet pour l\'instant. Les projets créés par les élèves (seuls ou en équipe) apparaîtront ici.</p>';
-    return `<div class="ee-barre"><button type="button" data-e="actualiser">Actualiser</button><p class="petit">${P.length} projet(s) · ${P.filter(p => (p.membres || []).length > 1).length} en équipe.</p></div>
+    const sig = vueSignales();
+    if (!P.length) return sig + '<p class="petit">Aucun projet pour l\'instant. Les projets créés par les élèves (seuls ou en équipe) apparaîtront ici.</p>';
+    return sig + `<div class="ee-barre"><button type="button" data-e="actualiser">Actualiser</button><p class="petit">${P.length} projet(s) · ${P.filter(p => (p.membres || []).length > 1).length} en équipe.</p></div>
       <table class="ee-table"><thead><tr><th>Projet</th><th>Élèves</th><th>Statut</th><th>Créé</th><th>Modifié</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${P.map(p => `<tr>
         <td><span aria-hidden="true">${ICONES_MODE[p.icone] || '🤖'}</span> <b>${esc(p.titre)}</b></td>
         <td>${(p.membres || []).map(nom).join('<br>')}${(p.membres || []).length > 1 ? '<br><span class="petit">créé par ' + nom(p.proprietaire) + '</span>' : ''}</td>
         <td><span class="pj-statut ${p.statut}">${p.statut === 'termine' ? 'Terminé' : 'En cours'}</span></td>
         <td class="petit">${new Date(p.cree).toLocaleDateString('fr-CA')}</td><td class="petit">${new Date(p.mis_a_jour).toLocaleString('fr-CA', { dateStyle: 'short', timeStyle: 'short' })}${p.modifie_par ? '<br>par ' + nom(p.modifie_par) : ''}</td>
-        <td class="ee-actions"><button type="button" data-voirpj="${esc(p.id)}">Voir</button><button type="button" class="danger" data-supprpj="${esc(p.id)}">Supprimer</button></td></tr>`).join('')}</tbody></table>`;
+        <td class="ee-actions"><button type="button" data-voirpj="${esc(p.id)}">Voir</button>${(p.membres || []).length > 1 ? `<button type="button" data-chatpj="${esc(p.id)}">Clavardage</button>` : ''}<button type="button" class="danger" data-supprpj="${esc(p.id)}">Supprimer</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  /* Un message signalé par un élève passe devant tout le reste. */
+  function vueSignales() {
+    const L = ens.signales || [];
+    if (!L.length) return '';
+    return `<section class="ee-signales"><h3>${L.length} message${L.length > 1 ? 's' : ''} signalé${L.length > 1 ? 's' : ''} par des élèves</h3>${L.map(m => `
+      <article><p class="petit">${esc(m.titre || 'Projet')} · signalé par ${esc(m.par || 'un élève')} · ${new Date(m.cree).toLocaleString('fr-CA', { dateStyle: 'short', timeStyle: 'short' })}</p>
+        <blockquote><b>${esc(m.prenom)}</b> : ${esc(m.texte)}</blockquote>
+        <div class="ee-actions"><button type="button" data-chatpj="${esc(m.projet)}">Voir l'échange</button>
+          <button type="button" data-traitersig="${m.id}">J'ai réglé la situation</button>
+          <button type="button" class="danger" data-effacersig="${m.id}">Effacer le message</button></div></article>`).join('')}
+      <p class="petit">Un message signalé est conservé tant que vous ne l'avez pas classé, même après sept jours.</p></section>`;
+  }
+
+  /* L'enseignant ouvre le clavardage d'une équipe : il lit tout, répond, et ferme.
+     C'est le même panneau que l'élève, en mode enseignant. */
+  async function ouvrirChatEquipe(id) {
+    const p = (ens.projets || []).find(x => x.id === id); if (!p) return;
+    JC.Chat.attacher({ id: p.id, titre: p.titre, equipe: (p.membres || []).length }, 'enseignant');
+    JC.Chat.basculer(true);
+    barreChatEnseignant(p);
+  }
+  function barreChatEnseignant(p) {
+    const pan = document.querySelector('#chatPan'); if (!pan) return;
+    let b = pan.querySelector('.chat-ens-barre');
+    if (!b) { b = document.createElement('div'); b.className = 'chat-ens-barre'; pan.querySelector('.chat-tete').after(b); }
+    const ferme = !!JC.Chat.etat().equipe_fermee;
+    b.innerHTML = '<button type="button" class="' + (ferme ? 'go' : 'danger') + '" data-chatbascule="' + esc(p.id) + '">' +
+      (ferme ? 'Rouvrir le clavardage de cette équipe' : 'Fermer le clavardage de cette équipe') + '</button>' +
+      '<p class="petit">' + (ferme ? 'Les élèves ne peuvent plus écrire. Vous, oui.' : 'Vous lisez tout ce que cette équipe s\'écrit.') + '</p>';
+    b.querySelector('[data-chatbascule]').onclick = async () => {
+      try { await S().chatFermer(p.id, !ferme); await JC.Chat.rafraichir(); barreChatEnseignant(p); JC.app.toast(ferme ? 'Clavardage rouvert.' : 'Clavardage fermé pour cette équipe.'); }
+      catch (x) { JC.app.toast(S().erreur(x).message); }
+    };
+  }
+  /* On n'envoie que les différences : un mot ajouté, un mot retiré. */
+  async function majMots(voulus) {
+    const avant = (ens.mots || []).slice();
+    const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const apres = voulus.map(norm).filter(m => m.length >= 2);
+    for (const m of apres) if (!avant.includes(m)) await S().motsModifier(ens.classe.id, m, true);
+    for (const m of avant) if (!apres.includes(m)) await S().motsModifier(ens.classe.id, m, false);
   }
   function voirProjet(id) {
     const p = (ens.projets || []).find(x => x.id === id); if (!p) return;
@@ -720,6 +770,9 @@
     if (d.prog) voirProgramme(d.prog);
     if (d.fiche) ficheEleve(d.fiche);
     if (d.voirpj) voirProjet(d.voirpj);
+    if (d.chatpj) ouvrirChatEquipe(d.chatpj);
+    if (d.traitersig) action(() => S().chatTraiter(Number(d.traitersig), false), 'Signalement classé.');
+    if (d.effacersig) JC.app.confirmer('Effacer ce message ? Il disparaîtra pour toute l\'équipe.', () => action(() => S().chatTraiter(Number(d.effacersig), true), 'Message effacé.'));
     if (d.supprpj) { const pj = ens.projets.find(x => x.id === d.supprpj); JC.app.confirmer('Supprimer le projet « ' + pj.titre + ' » ? Les élèves ne le verront plus.', () => action(() => S().supprimerProjet(pj.id), 'Projet supprimé.')); }
     if (d.code) { const el = ens.eleves.find(x => x.id === d.code); JC.app.confirmer('Donner un nouveau code en images à ' + el.prenom + ' ? Il faudra lui donner une nouvelle carte.', () => action(() => S().nouveauCodeImages(d.code), 'Nouveau code créé.')); }
     if (d.actif) { const el = ens.eleves.find(x => x.id === d.actif); action(() => S().majEleve(el.id, { actif: !el.actif })); }
@@ -746,13 +799,14 @@
     if (f === 'reglages') {
       const onglets = [...esp.querySelectorAll('[name=erOnglet]:checked')].map(i => i.value); if (!onglets.length) return JC.app.toast('Gardez au moins une méthode.');
       const nom = $('#erNom').value.trim() || ens.classe.nom;
-      const champs = { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets, niveauAuto: $('#erAuto').checked, python: $('#erPython').checked, microbitLangages: $('#erMicrobit').value, emojiModifiable: $('#erEmoji').checked, collaboration: $('#erCollab').checked }) };
+      const champs = { nom, niveau: $('#erNiveau').value, parametres: Object.assign({}, ens.classe.parametres, { onglets, niveauAuto: $('#erAuto').checked, python: $('#erPython').checked, microbitLangages: $('#erMicrobit').value, emojiModifiable: $('#erEmoji').checked, collaboration: $('#erCollab').checked, chat: $('#erChat').checked }) };
       try {
         /* Le rechargement fait partie de l'enregistrement : le bouton reste occupé
            jusqu'à ce que l'écran montre vraiment les réglages du serveur. La zone est
            cherchée à la fin, car `chargerClasses` a remplacé l'ancien bouton. */
+        const motsVoulus = ($('#erMots').value || '').split(',').map(x => x.trim()).filter(Boolean);
         await JC.Confirme.autour(bGoReglages(), { pendant: 'Enregistrement…', reussi: 'Enregistré', zone: () => zoneReglages() },
-          async () => { await S().majClasse(ens.classe.id, champs); await chargerClasses(ens.classe.id); });
+          async () => { await S().majClasse(ens.classe.id, champs); await majMots(motsVoulus); await chargerClasses(ens.classe.id); });
       } catch (x) { JC.app.toast(S().erreur(x).message); }
     }
   }

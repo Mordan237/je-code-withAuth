@@ -23,11 +23,22 @@
     COLLABORATION_FERMEE: 'Ton enseignant n\'a pas ouvert le travail en équipe.',
     PAS_PROPRIETAIRE: 'Seul l\'élève qui a créé le projet peut inviter des camarades.',
     TROP_DE_PROJETS: 'Tu as trop de projets : supprime-en quelques-uns.',
-    PROJET_TROP_GROS: 'Ce projet est trop gros pour être enregistré.'
+    PROJET_TROP_GROS: 'Ce projet est trop gros pour être enregistré.',
+    CHAT_FERME: 'Le clavardage est fermé pour le moment.',
+    MOT_BLOQUE: 'Ce message contient un mot qui n\'est pas permis. Reformule-le gentiment.',
+    TROP_VITE: 'Attends une seconde avant d\'envoyer le message suivant.',
+    MESSAGE_VIDE: 'Écris quelque chose avant d\'envoyer.',
+    MESSAGE_TROP_LONG: 'Ce message est trop long : 300 caractères au maximum.',
+    NON_MEMBRE: 'Tu ne fais pas partie de cette équipe.',
+    SIGNALEMENT_IMPOSSIBLE: 'Ce message ne peut pas être signalé.',
+    MOT_TROP_COURT: 'Un mot refusé doit faire au moins deux lettres.'
   };
   const erreur = e => {
     const m = String((e && (e.message || e.error_description || e.msg)) || e || '');
-    const k = Object.keys(ERREURS).find(c => m.includes(c));
+    /* Du plus long au plus court : « MOT_BLOQUE » contient « BLOQUE », et le code
+       le plus précis doit gagner. Sans ce tri, un mot refusé s'annonçait comme
+       un compte bloqué. */
+    const k = Object.keys(ERREURS).sort((a, b) => b.length - a.length).find(c => m.includes(c));
     if (k) { const x = new Error(ERREURS[k]); x.code = k; return x; }
     if (/Invalid login credentials/i.test(m)) return new Error('Courriel ou mot de passe incorrect.');
     if (/Email not confirmed/i.test(m)) return new Error('Confirmez d\'abord votre courriel (lien reçu par courriel).');
@@ -84,6 +95,17 @@
       projetModifier: (j, id, titre, statut) => rpc('projet_modifier', { p_jeton: j, p_projet: id, p_titre: titre || null, p_statut: statut || null }),
       projetInviter: (j, id, eleves) => rpc('projet_inviter', { p_jeton: j, p_projet: id, p_eleves: eleves }),
       projetQuitter: (j, id) => rpc('projet_quitter', { p_jeton: j, p_projet: id }),
+      /* Clavardage d'équipe. Toutes les règles sont au serveur ; ces appels ne font que les porter. */
+      chatLire: (j, id, depuis) => rpc('chat_lire', { p_jeton: j, p_projet: id, p_depuis: depuis || 0 }),
+      chatEnvoyer: (j, id, texte) => rpc('chat_envoyer', { p_jeton: j, p_projet: id, p_texte: texte }),
+      chatSignaler: (j, msg) => rpc('chat_signaler', { p_jeton: j, p_message: msg }),
+      chatEnsLire: (id, depuis) => rpc('chat_ens_lire', { p_projet: id, p_depuis: depuis || 0 }),
+      chatEnsEnvoyer: (id, texte) => rpc('chat_ens_envoyer', { p_projet: id, p_texte: texte }),
+      chatFermer: (id, ferme) => rpc('chat_fermer', { p_projet: id, p_ferme: !!ferme }),
+      chatSignales: classe => rpc('chat_signales', { p_classe: classe }),
+      chatTraiter: (msg, effacer) => rpc('chat_traiter', { p_message: msg, p_effacer: !!effacer }),
+      motsClasse: classe => rpc('mots_classe', { p_classe: classe }),
+      motsModifier: (classe, mot, ajouter) => rpc('mots_modifier', { p_classe: classe, p_mot: mot, p_ajouter: ajouter !== false }),
       async projetsClasse(classe) { return ok(await sb.from('projets').select('id,titre,statut,icone,apercu,version,cree,mis_a_jour,proprietaire,modifie_par,projet_membres(eleve_id)').eq('classe_id', classe).order('mis_a_jour', { ascending: false })).map(p => Object.assign(p, { membres: (p.projet_membres || []).map(m => m.eleve_id) })); },
       async supprimerProjet(id) { ok(await sb.from('projets').delete().eq('id', id)); }
     };
@@ -96,6 +118,37 @@
     const alea = () => [1, 2, 3].map(() => 1 + Math.floor(Math.random() * 9)).join('-');
     const code = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
     const aujourdhui = () => new Date().toISOString().slice(0, 10);
+    /* Même normalisation qu'au serveur : minuscules, sans accents, sans ponctuation. */
+    const ACCENTS = { 'à':'a','á':'a','â':'a','ã':'a','ä':'a','å':'a','ç':'c','è':'e','é':'e','ê':'e','ë':'e','ì':'i','í':'i','î':'i','ï':'i','ñ':'n','ò':'o','ó':'o','ô':'o','õ':'o','ö':'o','ù':'u','ú':'u','û':'u','ü':'u','ý':'y','ÿ':'y','œ':'o','æ':'a' };
+    const normaliser = t => String(t || '').toLowerCase().replace(/./g, c => ACCENTS[c] || c).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const MOTS_BASE = ['idiot', 'idiote', 'imbecile', 'stupide', 'debile', 'nul', 'nulle', 'bete', 'laid', 'laide', 'moche',
+      'gros', 'grosse', 'ferme ta gueule', 'ta gueule', 'merde', 'con', 'conne', 'salaud', 'salope', 'cretin',
+      'tais toi', 'je te deteste', 'personne t aime'];
+    function motRefuse(b, classe, texte) {
+      const t = ' ' + normaliser(texte) + ' ';
+      return MOTS_BASE.concat(((b.mots || {})[classe] || [])).find(m => t.includes(' ' + m + ' ')) || null;
+    }
+    function chatEtat(b, projetId) {
+      const p = (b.projets || []).find(x => x.id === projetId) || {};
+      const c = b.classes.find(x => x.id === p.classe_id) || {};
+      const par = c.parametres || {};
+      return { ouvert: !!par.collaboration && !!par.chat && !p.chat_ferme, classe_ouverte: !!par.chat, equipe_fermee: !!p.chat_ferme };
+    }
+    function ajouter(b, projetId, champs) {
+      const p = (b.projets || []).find(x => x.id === projetId);
+      b.messages = b.messages || [];
+      b.seqMsg = (b.seqMsg || 0) + 1;
+      b.messages.push(Object.assign({ id: b.seqMsg, projet_id: projetId, classe_id: p.classe_id, signale: false, traite: false, cree: new Date().toISOString() }, champs));
+      sauver(b);
+    }
+    /* Sept jours, sauf un signalement que l'enseignant n'a pas encore traité. */
+    function purge(b) {
+      if (!b.messages || !b.messages.length) return;
+      const limite = Date.now() - 7 * 24 * 3600 * 1000;
+      const avant = b.messages.length;
+      b.messages = b.messages.filter(m => new Date(m.cree).getTime() >= limite || (m.signale && !m.traite));
+      if (b.messages.length !== avant) sauver(b);
+    }
     function base() {
       let b = lire(CLE, null);
       if (!b) {
@@ -183,13 +236,55 @@
       async choisirEmoji(j, emo) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); if (e.avatar_choisi && (c.parametres || {}).emojiModifiable === false) throw erreur('EMOJI_VERROUILLE'); e.emoji = emo; e.avatar_choisi = true; sauver(b); return attendre({ emoji: emo }); },
       async camarades(j) { const b = base(); const e = eleveJeton(b, j); const c = b.classes.find(x => x.id === e.classe_id); if (!(c.parametres || {}).collaboration) return []; return attendre(b.eleves.filter(x => x.classe_id === e.classe_id && x.actif && x.id !== e.id).map(x => ({ id: x.id, prenom: x.prenom, emoji: x.emoji, avatar: x.avatar }))); },
       async mesProjets(j) { const b = base(); const e = eleveJeton(b, j); return attendre((b.projets || []).filter(p => p.membres.includes(e.id)).sort((a, c) => c.mis_a_jour.localeCompare(a.mis_a_jour)).map(p => ({ id: p.id, titre: p.titre, statut: p.statut, icone: p.icone, version: p.version, cree: p.cree, mis_a_jour: p.mis_a_jour, proprietaire: p.proprietaire === e.id, modifie_par: prenomDe(b, p.modifie_par), membres: p.membres.map(id => b.eleves.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, prenom: x.prenom, emoji: x.emoji, avatar: x.avatar })) }))); },
-      async projetOuvrir(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); return attendre({ id: p.id, titre: p.titre, statut: p.statut, contenu: p.contenu, version: p.version, modifie_par: prenomDe(b, p.modifie_par), mis_a_jour: p.mis_a_jour }); },
+      async projetOuvrir(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); return attendre({ id: p.id, titre: p.titre, statut: p.statut, contenu: p.contenu, version: p.version, equipe: (p.membres || []).length, modifie_par: prenomDe(b, p.modifie_par), mis_a_jour: p.mis_a_jour }); },
       async projetVersion(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); return attendre({ version: p.version, modifie_par: prenomDe(b, p.modifie_par) }); },
       async projetCreer(j, titre, contenu, apercu) { const b = base(); const e = eleveJeton(b, j); verifier(b, e, contenu); b.projets = b.projets || []; const n = new Date().toISOString(); const p = { id: uid(), classe_id: e.classe_id, proprietaire: e.id, titre: (titre || 'Mon projet').slice(0, 80), statut: 'en_cours', contenu, apercu, icone: contenu && contenu.modeActif, version: 1, modifie_par: e.id, cree: n, mis_a_jour: n, membres: [e.id] }; b.projets.push(p); sauver(b); return attendre({ id: p.id, version: 1 }); },
       async projetEnregistrer(j, id, contenu, apercu, version, forcer) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); verifier(b, e, contenu); if (p.version !== version && !forcer) return attendre({ conflit: true, version: p.version, modifie_par: prenomDe(b, p.modifie_par) }); Object.assign(p, { contenu, apercu, icone: contenu && contenu.modeActif, version: p.version + 1, modifie_par: e.id, mis_a_jour: new Date().toISOString() }); sauver(b); return attendre({ version: p.version }); },
       async projetModifier(j, id, titre, statut) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); if (titre) p.titre = titre.slice(0, 80); if (statut === 'en_cours' || statut === 'termine') p.statut = statut; p.mis_a_jour = new Date().toISOString(); sauver(b); return { ok: true }; },
       async projetInviter(j, id, eleves) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); const c = b.classes.find(x => x.id === e.classe_id); if (!(c.parametres || {}).collaboration) throw erreur('COLLABORATION_FERMEE'); if (p.proprietaire !== e.id) throw erreur('PAS_PROPRIETAIRE'); let n = 0; eleves.forEach(x => { const y = b.eleves.find(z => z.id === x && z.classe_id === e.classe_id && z.actif); if (y && !p.membres.includes(y.id)) { p.membres.push(y.id); n++; } }); sauver(b); return { ajoutes: n }; },
       async projetQuitter(j, id) { const b = base(); const e = eleveJeton(b, j); const p = membreDe(b, e, id); if (p.proprietaire === e.id) b.projets = b.projets.filter(x => x.id !== id); else p.membres = p.membres.filter(x => x !== e.id); sauver(b); return { ok: true }; },
+      /* --- Clavardage : le moteur de démonstration applique EXACTEMENT les mêmes
+         règles que le serveur, sinon essayer sans compte ne prouverait rien. --- */
+      async chatLire(j, id, depuis) { const b = base(); const e = eleveJeton(b, j); membreDe(b, e, id); purge(b);
+        return attendre({ etat: chatEtat(b, id), messages: (b.messages || []).filter(m => m.projet_id === id && m.id > (depuis || 0))
+          .map(m => ({ id: m.id, prenom: m.prenom, texte: m.texte, moi: m.eleve_id === e.id, enseignant: !!m.enseignant, signale: m.signale, cree: m.cree })) }); },
+      async chatEnvoyer(j, id, texte) { const b = base(); const e = eleveJeton(b, j); membreDe(b, e, id);
+        if (!chatEtat(b, id).ouvert) throw erreur('CHAT_FERME');
+        const t = String(texte || '').trim();
+        if (!t) throw erreur('MESSAGE_VIDE');
+        if (t.length > 300) throw erreur('MESSAGE_TROP_LONG');
+        const d = (b.messages || []).filter(m => m.projet_id === id && m.eleve_id === e.id).pop();
+        if (d && Date.now() - new Date(d.cree).getTime() < 1500) throw erreur('TROP_VITE');
+        if (motRefuse(b, e.classe_id, t)) throw erreur('MOT_BLOQUE');
+        ajouter(b, id, { eleve_id: e.id, prenom: e.prenom, texte: t }); return attendre({ ok: true }); },
+      async chatSignaler(j, msg) { const b = base(); const e = eleveJeton(b, j);
+        const m = (b.messages || []).find(x => x.id === msg);
+        if (!m || m.eleve_id === e.id) throw erreur('SIGNALEMENT_IMPOSSIBLE');
+        const p = (b.projets || []).find(x => x.id === m.projet_id);
+        if (!p || !p.membres.includes(e.id)) throw erreur('SIGNALEMENT_IMPOSSIBLE');
+        m.signale = true; m.signale_par = e.id; m.traite = false; sauver(b); return { ok: true }; },
+      async chatEnsLire(id, depuis) { const b = base(); const p = (b.projets || []).find(x => x.id === id); mienne(b, p && p.classe_id); purge(b);
+        return attendre({ etat: chatEtat(b, id), messages: (b.messages || []).filter(m => m.projet_id === id && m.id > (depuis || 0))
+          .map(m => ({ id: m.id, prenom: m.prenom, texte: m.texte, enseignant: !!m.enseignant, signale: m.signale, traite: m.traite, cree: m.cree })) }); },
+      async chatEnsEnvoyer(id, texte) { const b = base(); const p = (b.projets || []).find(x => x.id === id); mienne(b, p && p.classe_id);
+        const t = String(texte || '').trim();
+        if (!t) throw erreur('MESSAGE_VIDE');
+        if (t.length > 300) throw erreur('MESSAGE_TROP_LONG');
+        ajouter(b, id, { enseignant: true, prenom: 'Enseignant', texte: t }); return attendre({ ok: true }); },
+      async chatFermer(id, ferme) { const b = base(); const p = (b.projets || []).find(x => x.id === id); mienne(b, p && p.classe_id);
+        p.chat_ferme = !!ferme; sauver(b); return attendre(chatEtat(b, id)); },
+      async chatSignales(classe) { const b = base(); mienne(b, classe);
+        return attendre((b.messages || []).filter(m => m.classe_id === classe && m.signale && !m.traite).map(m => ({
+          id: m.id, projet: m.projet_id, titre: ((b.projets || []).find(x => x.id === m.projet_id) || {}).titre,
+          prenom: m.prenom, texte: m.texte, cree: m.cree, par: prenomDe(b, m.signale_par) }))); },
+      async chatTraiter(msg, effacer) { const b = base(); const m = (b.messages || []).find(x => x.id === msg); mienne(b, m && m.classe_id);
+        if (effacer) b.messages = b.messages.filter(x => x.id !== msg); else m.traite = true; sauver(b); return { ok: true }; },
+      async motsClasse(classe) { const b = base(); mienne(b, classe); return attendre(((b.mots || {})[classe] || []).slice().sort()); },
+      async motsModifier(classe, mot, ajouterMot) { const b = base(); mienne(b, classe);
+        const m = normaliser(mot); if (m.length < 2) throw erreur('MOT_TROP_COURT');
+        b.mots = b.mots || {}; const l = b.mots[classe] = b.mots[classe] || [];
+        if (ajouterMot !== false) { if (!l.includes(m)) l.push(m); } else b.mots[classe] = l.filter(x => x !== m);
+        sauver(b); return attendre((b.mots[classe] || []).slice().sort()); },
       async projetsClasse(classe) { const b = base(); mienne(b, classe); return attendre((b.projets || []).filter(p => p.classe_id === classe).sort((a, c) => c.mis_a_jour.localeCompare(a.mis_a_jour)).map(p => Object.assign({}, p, { contenu: undefined }))); },
       async supprimerProjet(id) { const b = base(); const p = (b.projets || []).find(x => x.id === id); mienne(b, p && p.classe_id); b.projets = b.projets.filter(x => x.id !== id); sauver(b); },
       reinitialiser() { ecrire(CLE, null); }
