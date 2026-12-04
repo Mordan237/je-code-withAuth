@@ -37,7 +37,11 @@
   let enCours = false;
 
   const S = () => JC.Serveur;
-  const jeton = () => JC.Espace && JC.Espace.jeton && JC.Espace.jeton();
+  /* Le jeton de l'élève appartient au module serveur, pas à l'espace.
+     Il était cherché au mauvais endroit : la requête partait sans « p_jeton »,
+     et PostgREST répondait qu'il ne trouvait pas la fonction — le paramètre
+     manquant change la signature cherchée. */
+  const jeton = () => S().jeton();
 
   /* ---------- Fabrication du panneau ---------- */
   function panneau() {
@@ -110,6 +114,7 @@
     const mienne = generation;
     enCours = true;
     try {
+      if (role === 'eleve' && !jeton()) { refus = 'Reconnecte-toi avec ton code de classe pour utiliser le clavardage.'; dessiner(); return; }
       const r = role === 'enseignant' ? await S().chatEnsLire(projet.id, dernier)
         : await S().chatLire(jeton(), projet.id, dernier);
       if (mienne !== generation) return;

@@ -421,3 +421,18 @@ l'ordre de 120 ms) :
 S'y ajoute une vérification immédiate au retour sur l'onglet, qui est le moment
 où l'écart se remarque le plus. La cadence rapide ne coûte presque rien :
 `projet_version` ne renvoie qu'un numéro de version.
+
+**2.9.1 — le clavardage ne fonctionnait pas du tout.** `js/chat.js` cherchait le
+jeton de l'élève dans `JC.Espace.jeton()`, qui n'existe pas : il appartient au
+module serveur (`JC.Serveur.jeton()`). La requête partait donc sans `p_jeton`,
+et PostgREST répondait « Could not find the function
+public.chat_envoyer(p_projet, p_texte) in the schema cache » — un paramètre
+manquant change la signature cherchée, d'où un message qui parle de fonction
+introuvable alors que la fonction existe.
+
+Le test `o_t36.py` ne l'avait pas vu parce qu'il posait lui-même
+`JC.Espace.jeton = () => j`, c'est-à-dire qu'il fournissait ce que
+l'application n'avait pas. Il passe maintenant par `ouvrirSessionEleve`, comme
+une vraie connexion par code de classe. Une garde a été ajoutée : sans jeton,
+le panneau dit de se reconnecter au lieu de laisser remonter l'erreur du
+serveur.
